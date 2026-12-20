@@ -158,7 +158,68 @@ C.Force:RegisterCheckHandler(function(v)
     saveRules()
     announceForce()
 end)
+-- StagingRoom starts at 10 and displays floor(remaining). The first 6 on
+-- the stock button is just after three seconds. Never infer a start from Ready.
+local countdownButton,countdown
+local function chatLength(text)
+    -- EditBox.MaxLength is measured in characters. Keep whole UTF-8 names.
+    local _,length=text:gsub("[^\128-\191]","")
+    return length
+end
+local function banSummary()
+    local names={}
+    for _,c in ipairs(catalog) do
+        if banned[c.key] then names[#names+1]=plain(c.name) end
+    end
+    if #names==0 then return end
+    local intro=prefix..tr("Игра начинается. Итоговый список банов — ",
+                           "Game starting. Final ban list: ")
+    local line=intro..table.concat(names,", ").."."
+    if chatLength(line)<=255 then return line end
+
+    -- At most one continuation fits the ten-second countdown at the normal chat rate.
+    local cut=0
+    for i=1,#names-1 do
+        local first=intro..table.concat(names,", ",1,i)..", …"
+        if chatLength(first)>255 then break end
+        line,cut=first,i
+    end
+    if cut==0 then return prefix..tr("Игра начинается. Запрещено наций — ","Game starting. Banned civilizations: ")..#names.."." end
+    local tail="… "..table.concat(names,", ",cut+1).."."
+    if chatLength(prefix..tail)<=255 then return line,prefix..tail end
+    if chatLength(tail)<=255 then return line,tail end
+    -- A custom roster with unusually long names can exceed both lines.
+    for i=#names-1,cut+1,-1 do
+        tail="… "..table.concat(names,", ",cut+1,i).." (+"..(#names-i)..")."
+        if chatLength(tail)<=255 then return line,tail end
+    end
+    return line,"… (+"..(#names-cut)..")."
+end
+local function updateCountdown()
+    if not countdownButton or countdownButton:IsHidden() or not Network.IsEveryoneConnected() then
+        countdown=nil
+        return
+    end
+    local label=countdownButton.GetText and countdownButton:GetText()
+    local left=type(label)=="string" and tonumber(label:match("(%d+)%D*$")) or nil
+    if not countdown or (left and countdown.left and left>countdown.left) then
+        countdown={start=clock}
+    end
+    local state=countdown
+    state.left=left
+    if state.done or (left and left>=7) or (not left and clock-state.start<3) then return end
+    if state.tail then
+        if state.pool~=pool or sendLine(nil,state.tail)~=nil then state.done=true end
+        return
+    end
+    local line,tail=banSummary()
+    if not line then state.done=true;return end
+    local sent=sendLine(nil,line)
+    if sent==nil then return end -- Recheck current rules only while this countdown is active.
+    if sent and tail then state.tail,state.pool=tail,pool else state.done=true end
+end
 local function stop()
+    countdownButton,countdown=nil,nil
     if active then ContextPtr:ClearUpdate() end
     closePanel()
     C.Open:SetHide(true)
@@ -176,6 +237,11 @@ local function tick(dt)
     elapsed=0
     if not available() then reset();return end
     busy=true
+    local read=pcall(updateCountdown)
+    if not read then
+        countdownButton,countdown=nil,nil
+        log("countdown control unavailable")
+    end
     local ok,err=pcall(enforce)
     busy=false
     if not ok and failed~="error" then
@@ -191,6 +257,9 @@ local function refresh(_,slots)
         local api=entry.module
         supported=link.launchScope and api and api.Supported and api.Supported()==1 or false
         loadRules()
+        local ok,button=pcall(function() return ContextPtr:LookUpControl("../CountdownButton") end)
+        countdownButton=ok and button or nil
+        if not countdownButton then log("countdown control not found") end
         C.Open:SetHide(false)
         active=true
         ContextPtr:SetUpdate(tick)

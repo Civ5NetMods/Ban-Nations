@@ -24,7 +24,9 @@ local function trial(lang,noticesOnly)
     controls("@IDS@",Controls)
     local C=Controls
     C.Open.hidden=true;C.Overlay.hidden=true;C.Confirm.hidden=true
-    ContextPtr={LoadNewContext=function(self,name)
+    local timer={hidden=true,IsHidden=function(t)return t.hidden end,GetText=function(t)return t.text end}
+    ContextPtr={LookUpControl=function(self,path)assert(path=="../CountdownButton");return timer end,
+    LoadNewContext=function(self,name)
         assert(name=="lab/C5MLBanNationsLobby");assert(loadstring(module))();return {}
     end,SetUpdate=function(self,f)tick=f end,ClearUpdate=function(self)tick=nil end,
     BuildInstanceForControl=function(self,name,ui,parent)
@@ -141,6 +143,60 @@ local function trial(lang,noticesOnly)
                                     "The host disabled random-only civilization selection.")
     local personal=prefix..localized("Игрок Guest выбрал запрещённую нацию — Civ 14. Восстановлен случайный выбор.",
                                     "Guest picked a banned civilization (Civ 14). Selection reset to Random.")
+    if noticesOnly=="countdown" then
+        local function display(value,dt)
+            timer.hidden=value==nil
+            timer.text=value and localized("Игра начинается через: ","Game Starts In: ")..value or ""
+            tick(dt or .25)
+        end
+        local intro=prefix..localized("Игра начинается. Итоговый список банов — ","Game starting. Final ban list: ")
+        ready=true;guestReady=true
+        steps(18);assert(#chat==0) -- Ready without a real countdown.
+        display(9);display(8,1);display(7,1);display(nil)
+        steps(17);assert(#chat==0) -- Cancelled before the third second.
+        display(9);display(8,1);display(7,1)
+        event(C.Open);event(C.Add);event(pick(1).Pick);event(C.Yes);event(C.Back)
+        assert(#chat==0)
+        display(6,1)
+        assert(#chat==1 and chat[1]==intro.."Civ 00, Civ 14.")
+        refresh();display(6);display(5,1);display(1,4);assert(#chat==1)
+        display(9);display(7,2);assert(#chat==1) -- Timer restarted without a hidden frame.
+        display(6,1);assert(#chat==2)
+        display(nil,7)
+        display(9)
+        connected=false;display(6,3);display(nil);connected=true
+        assert(#chat==2)
+        timer.GetText=nil
+        display(9);display(7,2.75);assert(#chat==2)
+        display(6,.25);assert(#chat==3)
+        display(nil,61)
+        timer.GetText=function(t)return t.text end
+        event(C.Open);C.Force.check(true);event(C.Back)
+        assert(#chat==4 and chat[4]==enabled)
+        display(9);display(6,3);assert(#chat==4)
+        display(4,2);assert(#chat==5 and chat[5]==intro.."Civ 00, Civ 14.")
+        display(nil,61)
+        event(C.Open)
+        for i=1,40 do event(C.Add);event(pick(1).Pick);event(C.Yes) end
+        event(C.Back)
+        display(9);display(6,3)
+        assert(#chat==6 and chat[6]:sub(1,#intro)==intro)
+        display(2,4);assert(#chat==6)
+        display(1,1);assert(#chat==7)
+        local text=chat[6]..chat[7]
+        for i=0,41 do
+            local _,count=text:gsub(string.format("Civ %02d",i),"")
+            assert(count==1)
+        end
+        display(nil,61)
+        display(9);display(6,3);display(nil);steps(30);assert(#chat==8)
+        event(C.Open)
+        for i=1,42 do event(C.Cards.list[1].Remove);event(C.Yes) end
+        event(C.Back)
+        display(9);display(6,3);display(1,5);assert(#chat==8)
+        assert(not scope and launches==1)
+        return
+    end
     if noticesOnly then
         local function check(ok,why) assert(ok,lang.." notice: "..why) end
         local function batch(dt,...) for _,p in ipairs({...}) do c[p]=14 end;tick(dt) end
@@ -292,4 +348,5 @@ local function trial(lang,noticesOnly)
 end
 trial("ru_RU");trial("en_US")
 trial("ru_RU",true);trial("en_US",true)
-return "PASS RU/EN chat, 10 clients, 240 picks, rolling budgets, failure handling, native launch scope, 43 choices in 22 rows, title, back, scroll, late picks, force without bans, random through countdown, preserved manual picks, forced random, banned slot resets, refusal, cleanup, migration, lobby-only fallback"
+trial("ru_RU","countdown");trial("en_US","countdown")
+return "PASS RU/EN countdown, restart, cancellation, long lists, chat, 10 clients, 240 picks, rolling budgets, failure handling, native launch scope, 43 choices in 22 rows, title, back, scroll, late picks, force without bans, random through countdown, preserved manual picks, forced random, banned slot resets, refusal, cleanup, migration, lobby-only fallback"

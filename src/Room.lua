@@ -104,7 +104,7 @@ local function same(s)
     return available() and PreGame.GetSlotStatus(s.pid)==s.status and token(s.pid,s.ai)==s.who
 end
 -- Store only the last minute of send attempts. No pending chat or retry queue.
-local function notify(key,text)
+local function sendLine(key,line)
     while notices[1] and clock-notices[1].at>=windowSeconds do table.remove(notices,1) end
     if #notices>=windowLimit then return end
     for _,sent in ipairs(notices) do
@@ -112,7 +112,11 @@ local function notify(key,text)
         if age<chatGap or (key and key==sent.key and age<repeatGap) then return end
     end
     notices[#notices+1]={at=clock,key=key}
-    pcall(Network.SendChat,prefix..text)
+    local ok,result=pcall(Network.SendChat,line)
+    return ok and result~=false
+end
+local function notify(key,text)
+    return sendLine(key,prefix..text)
 end
 local function announceForce()
     -- A setting change is an event, distinct from a repeated pick reminder.
