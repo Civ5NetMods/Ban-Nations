@@ -1,0 +1,267 @@
+-- Net Mod Loader owns StagingRoom. This child never changes its timer or callbacks.
+local link=PopupPriority["__Civ5ModLoader_12b7b28e_4384_4337_bdca_855387c8b75e_attach"]
+if not link or link.kind~="Lobby" then return end
+local entry=link.entry
+include("IconSupport")
+local ru=(Locale.GetCurrentLanguage().Type or ""):lower():sub(1,2)=="ru"
+local function tr(r,e) if ru then return r else return e end end
+local function yes(v) return v==true or v==1 end
+local function log(s) print("BanNations "..s) end
+local function available()
+    return entry.enabled and entry.state=="ready" and Matchmaking.IsHost() and PreGame.IsInternetGame()
+        and not PreGame.IsHotSeatGame() and not PreGame.GameStarted() and PreGame.GetLoadFileName()==""
+        and not (PreGame.GetLoadWBScenario and yes(PreGame.GetLoadWBScenario()))
+        and not yes(PreGame.GetGameOption("GAMEOPTION_PITBOSS"))
+end
+
+local catalog,byID,pool,banned,force,store
+local active,busy,elapsed,clock=false,false,0,0
+local failed,supported,launching=nil,false,false
+local notices,nextSync={},0
+local syncInterval=1
+local chatGap,repeatGap,windowLimit,windowSeconds=5,30,5,60
+local prefix="[COLOR:158:173:184:255]Ban Nations system message:[ENDCOLOR] "
+local closePanel,refreshBadge
+local function changed()
+    failed=nil
+    pool={}
+    for _,c in ipairs(catalog) do
+        if not banned[c.key] then pool[#pool+1]=c end
+    end
+    refreshBadge()
+end
+local function loadRules()
+    local items,index={},{}
+    for r in DB.Query([[SELECT c.ID AS CivID, c.Type AS CivKey, c.ShortDescription AS ShortName,
+      c.PortraitIndex AS IconIndex, c.IconAtlas AS IconAtlas, c.AIPlayable AS AIPlayable,
+      l.PortraitIndex AS LeaderIndex, l.IconAtlas AS LeaderAtlas
+      FROM Civilizations c JOIN Civilization_Leaders cl ON c.Type=cl.CivilizationType
+      JOIN Leaders l ON l.Type=cl.LeaderheadType WHERE c.Playable=1 ORDER BY c.ID,l.ID]]) do
+        if not index[r.CivID] then
+            local c={id=r.CivID,key=r.CivKey,name=Locale.Lookup(r.ShortName),ai=yes(r.AIPlayable),
+                     icon=r.IconIndex,atlas=r.IconAtlas,portrait=r.LeaderIndex,leaders=r.LeaderAtlas}
+            index[c.id]=c
+            items[#items+1]=c
+        end
+    end
+    assert(#items>0,"empty civilization list")
+    table.sort(items,function(a,b)
+        local d=Locale.Compare(a.name,b.name)
+        if d==0 then return a.key<b.key end
+        return d<0
+    end)
+    byID,catalog=index,items
+    if not banned then
+        banned,force={},false
+        local ok=pcall(function()
+            -- Keep the original data key so existing hosts retain their bans and random setting.
+            store=Modding.OpenUserData("Civ5NationRules",1)
+            local data=store.GetValue("Bans") or ""
+            for key in string.gmatch(data,"[^|]+") do banned[key]=true end
+            force=tostring(store.GetValue("Force"))=="1"
+        end)
+        if not ok then store=nil;log("session storage only") end
+    end
+    changed()
+end
+local function saveRules()
+    changed()
+    if not store then return end
+    local keys={}
+    for key in pairs(banned) do keys[#keys+1]=key end
+    table.sort(keys)
+    local ok=pcall(function()
+        store.SetValue("Bans",table.concat(keys,"|"))
+        store.SetValue("Force",force and "1" or "0")
+    end)
+    if not ok then store=nil;log("could not save rules") end
+end
+local function token(pid,ai)
+    if ai then return "ai" end
+    if pid==Matchmaking.GetLocalID() then return "host" end
+    if not Network.IsPlayerConnected(pid) then return nil end
+    local info=Steam.GetPlayerSteamID(pid)
+    if type(info)=="table" and info.ID and tostring(info.ID)~="0" then return tostring(info.ID) end
+end
+local function readRoom()
+    local seats,incomplete={},false
+    for i=0,GameDefines.MAX_MAJOR_CIVS-1 do
+        local status=PreGame.GetSlotStatus(i)
+        local ai=status==SlotStatus.SS_COMPUTER
+        if ai or status==SlotStatus.SS_TAKEN then
+            local who=token(i,ai)
+            local civ=PreGame.GetCivilization(i)
+            if not who or type(civ)~="number" or civ< -1 or not yes(PreGame.IsCivilizationKeyAvailable(i)) then
+                incomplete=true
+            else
+                seats[#seats+1]={pid=i,who=who,civ=civ,ai=ai,status=status}
+            end
+        end
+    end
+    return seats,incomplete
+end
+local function same(s)
+    return available() and PreGame.GetSlotStatus(s.pid)==s.status and token(s.pid,s.ai)==s.who
+end
+-- Store only the last minute of send attempts. No pending chat or retry queue.
+local function notify(key,text)
+    while notices[1] and clock-notices[1].at>=windowSeconds do table.remove(notices,1) end
+    if #notices>=windowLimit then return end
+    for _,sent in ipairs(notices) do
+        local age=clock-sent.at
+        if age<chatGap or (key and key==sent.key and age<repeatGap) then return end
+    end
+    notices[#notices+1]={at=clock,key=key}
+    pcall(Network.SendChat,prefix..text)
+end
+local function announceForce()
+    -- A setting change is an event, distinct from a repeated pick reminder.
+    notify(nil,force and tr("Хост включил обязательный случайный выбор наций.",
+                            "The host enabled random-only civilization selection.")
+        or tr("Хост отключил обязательный случайный выбор наций.",
+              "The host disabled random-only civilization selection."))
+end
+local function plain(s)
+    return (s:gsub("[%[%]%c]"," "):gsub("%s+"," "):match("^%s*(.-)%s*$"))
+end
+local function playerName(s)
+    for _,p in ipairs(Matchmaking.GetPlayerList() or {}) do
+        if p.playerID==s.pid and type(p.playerName)=="string" then
+            local name=plain(p.playerName)
+            if name~="" then return name end
+        end
+    end
+    return "#"..(s.pid+1)
+end
+local function warnResets(seats,resets)
+    local player,multiple
+    for _,s in ipairs(seats) do
+        if resets[s.pid] and not s.ai then
+            if player then multiple=true;break end
+            player=s
+        end
+    end
+    if not player then return end
+    if force then
+        notify("random",tr("В лобби включен только случайный выбор наций.",
+                           "Only random civilizations are allowed in this lobby."))
+    elseif multiple then
+        notify("group",tr("В лобби есть запрещённые нации. Для выбравших их игроков восстановлен случайный выбор.",
+                          "Some civilizations are banned. Affected players have been reset to Random."))
+    else
+        local message=string.format(tr("Игрок %s выбрал запрещённую нацию — %s. Восстановлен случайный выбор.",
+                                       "%s picked a banned civilization (%s). Selection reset to Random."),
+                                    playerName(player),plain(byID[player.civ].name))
+        -- Stay within the chat entry budget without cutting through UTF-8 or tags.
+        if #prefix+#message>255 then
+            message=tr("Выбрана запрещённая нация. Восстановлен случайный выбор.",
+                       "A banned civilization was selected. Selection reset to Random.")
+        end
+        notify("player:"..player.who,message)
+    end
+end
+-- Batch only changed slots. Restore local writes if a slot was replaced or the game refused one.
+local function commit(seats,values)
+    local touched={}
+    local ok=pcall(function()
+        for _,s in ipairs(seats) do
+            local id=values[s.pid]
+            if id~=nil and id~=s.civ then
+                if not same(s) or PreGame.GetCivilization(s.pid)~=s.civ then error("slot changed") end
+                touched[#touched+1]=s
+                PreGame.SetCivilization(s.pid,id)
+                if PreGame.GetCivilization(s.pid)~=id then error("pick rejected") end
+            end
+        end
+        for _,s in ipairs(seats) do
+            if not same(s) or PreGame.GetCivilization(s.pid)~=(values[s.pid] or s.civ) then error("roster changed") end
+        end
+    end)
+    if not ok then
+        for _,s in ipairs(touched) do
+            if same(s) and PreGame.GetCivilization(s.pid)==values[s.pid] then
+                pcall(PreGame.SetCivilization,s.pid,s.civ)
+            end
+        end
+        return false
+    end
+    if #touched>0 then
+        local sent,result=pcall(Network.BroadcastPlayerInfo)
+        if not sent or result==false then return false end
+    end
+    return true
+end
+-- A lobby update may only return explicit picks to Random. Never choose a
+-- civilization or broadcast the result of the draw from Lua.
+local function hasRules()
+    return force or #pool<#catalog
+end
+local function enforce()
+    if clock<nextSync or not hasRules() then return end
+    local seats=readRoom()
+    local resets={}
+    for _,s in ipairs(seats) do
+        local c=byID[s.civ]
+        if s.civ>=0 and (force or (c and banned[c.key])) then
+            resets[s.pid]=-1
+        end
+    end
+    if not next(resets) then return end
+    -- One budget for the whole room, including rejected attempts. Re-read all
+    -- slots on the next pass so a changed or vacated seat never gets a stale reset.
+    nextSync=clock+syncInterval
+    if not commit(seats,resets) then
+        if not failed then log("slot reset refused") end
+        failed="slot";refreshBadge();return
+    end
+    for _,s in ipairs(seats) do
+        if resets[s.pid] then
+            log("random slot="..s.pid)
+        end
+    end
+    failed=nil
+    refreshBadge()
+    warnResets(seats,resets)
+end
+local function block(why)
+    failed=why
+    log("launch cancelled "..why)
+    refreshBadge()
+    return true
+end
+local function beforeLaunch(defer)
+    if not available() or not catalog or not hasRules() then return false end
+    if not supported then
+        closePanel()
+        log("stock draw, native rules unavailable")
+        return false
+    end
+    if busy or launching then return block("busy") end
+    local seats,incomplete=readRoom()
+    if incomplete or not Network.IsEveryoneConnected() then return block("slots") end
+    for _,s in ipairs(seats) do
+        local c=byID[s.civ]
+        -- Known late picks are handled by the stock draw inside the DLL.
+        if s.civ>=0 and not c then return block("unknown civilization") end
+    end
+    closePanel()
+    local keys,hasAI={},false
+    for _,c in ipairs(catalog) do
+        if banned[c.key] then keys[#keys+1]=c.key
+        elseif c.ai then hasAI=true end
+    end
+    if #pool==0 or not hasAI then return block("empty pool") end
+    local api=entry.module
+    local opened=false
+    defer(function(launched)
+        launching=false
+        if opened then
+            local restored,passes,excluded,invalid,resets=api.EndDraw()
+            log("native launched="..tostring(launched).." restored="..tostring(restored)
+                .." passes="..tostring(passes).." excluded="..tostring(excluded).." invalid="..tostring(invalid).." resets="..tostring(resets))
+        end
+    end)
+    if api.BeginDraw(table.concat(keys,"|"),force,GameDefines.MAX_MAJOR_CIVS)~=1 then return block("native") end
+    opened,launching=true,true
+    return false
+end

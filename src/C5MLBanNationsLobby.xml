@@ -1,0 +1,68 @@
+<Context Name="C5MLBanNationsLobby" Font="TwCenMT18" FontStyle="Shadow" ColorSet="Beige_Black_Alpha">
+  <Instance Name="NationCard">
+    <Grid ID="Root" Anchor="L,T" Size="630,76" Style="GridBlackIndent8">
+      <Image Anchor="L,C" Offset="6,0" Size="64,64" Texture="IconFrame64.dds">
+        <Image ID="Portrait" Anchor="C,C" Size="64,64" Texture="LeaderPortraits512.dds"/>
+      </Image>
+      <Image ID="Emblem" Anchor="L,C" Offset="74,0" Size="64,64" Texture="CivSymbolsColor2048.dds"/>
+      <Label ID="Name" Anchor="L,C" Offset="154,0" Font="TwCenMT22" TruncateWidth="316" String=""/>
+      <GridButton ID="Remove" Anchor="R,C" Offset="15,0" Size="126,36" Style="SmallButton">
+        <Label ID="RemoveText" Anchor="C,C" String=""/>
+      </GridButton>
+    </Grid>
+  </Instance>
+  <Instance Name="ChoiceRow">
+    <Container ID="Root" Anchor="L,T" Size="630,76" ConsumeMouse="0"/>
+  </Instance>
+  <Instance Name="NationChoice">
+    <Grid ID="Root" Anchor="L,T" Size="312,76" Style="GridBlackIndent8">
+      <Image Anchor="L,C" Offset="6,0" Size="64,64" Texture="IconFrame64.dds">
+        <Image ID="Portrait" Anchor="C,C" Size="64,64" Texture="LeaderPortraits512.dds"/>
+      </Image>
+      <Image ID="Emblem" Anchor="L,C" Offset="72,0" Size="64,64" Texture="CivSymbolsColor2048.dds"/>
+      <Label ID="Name" Anchor="L,C" Offset="144,0" Font="TwCenMT20" WrapWidth="156" String=""/>
+      <Button ID="Pick" Anchor="C,C" Size="312,76" Color="255,255,255,0" ConsumeMouse="1">
+        <ShowOnMouseOver><Grid Anchor="C,C" Size="312,76" Style="Grid9FrameTurnsHL"/></ShowOnMouseOver>
+      </Button>
+    </Grid>
+  </Instance>
+  <Container ID="HeaderFrame" Anchor="C,B" Offset="0,-39" Size="960,Full" ConsumeMouse="0">
+    <GridButton ID="Open" Anchor="L,T" Offset="775,10" Size="156,28" Style="SmallButton" Hidden="1">
+      <Label ID="OpenText" Anchor="C,C" Offset="0,-2" Font="TwCenMT18" String=""/>
+    </GridButton>
+  </Container>
+  <Container ID="Overlay" Anchor="C,C" Size="Full,Full" Hidden="1">
+    <Box Anchor="C,C" Size="Full,Full" Color="0,0,0,168" ConsumeMouse="1"/>
+    <Grid Anchor="C,C" Size="706,624" Style="Grid9DetailFive140" ConsumeMouse="1">
+      <Label ID="Heading" Style="MenuTitleCaption" String=""/>
+      <Container ID="ChoicePanel" Anchor="C,T" Offset="0,52" Size="654,478" ConsumeMouse="0" Hidden="1">
+        <Box Anchor="C,C" Size="654,478" Color="12,70,78,176" ConsumeMouse="0"/>
+        <Box Anchor="L,T" Offset="20,24" Size="176,1" Color="222,191,119,164" ConsumeMouse="0"/>
+        <Box Anchor="R,T" Offset="20,24" Size="176,1" Color="222,191,119,164" ConsumeMouse="0"/>
+        <Label ID="AvailableCount" Anchor="C,T" Offset="0,12" Font="TwCenMT20" ColorSet="Gold_Medal" String=""/>
+      </Container>
+      <Grid ID="RulesBar" Anchor="C,T" Offset="0,52" Size="654,48" Style="GridBlackIndent8">
+        <CheckBox ID="Force" Anchor="L,C" Offset="14,0" ButtonTexture="assets/UI/Art/Controls/CheckBox2TheBox.dds" Font="TwCenMT20" TextAnchorSide="Right" TextOffset="40,0" IsChecked="0" ConsumeMouse="1"/>
+        <Label ID="Count" Anchor="R,C" Offset="15,0" ColorSet="Gold_Medal" String=""/>
+      </Grid>
+      <ScrollPanel ID="List" Anchor="L,T" Offset="26,109" Size="630,418" Vertical="1">
+        <ScrollBar Style="VertSlider" Length="381" Offset="0,18" Anchor="R,T" AnchorSide="O,I"/>
+        <UpButton Style="ScrollBarUp" Offset="0,0" Anchor="R,T" AnchorSide="O,I"/>
+        <DownButton Style="ScrollBarDown" Offset="0,1" Anchor="R,B" AnchorSide="O,I"/>
+        <Stack ID="Cards" Anchor="L,T" Size="630,76" StackGrowth="Bottom" Padding="4"/>
+      </ScrollPanel>
+      <Label ID="Empty" Anchor="C,C" Font="TwCenMT22" ColorSet="Gold_Medal" String=""/>
+      <Label ID="Note" Anchor="C,T" Offset="0,533" TruncateWidth="650" String=""/>
+      <GridButton ID="Add" Style="SmallButton" Anchor="R,B" Offset="26,28" Size="206,40"><Label ID="AddText" Font="TwCenMT22" Anchor="C,C" String=""/></GridButton>
+      <GridButton ID="Back" Style="SmallButton" Anchor="L,B" Offset="26,28" Size="206,40"><Label ID="BackText" Font="TwCenMT22" Anchor="C,C" String=""/></GridButton>
+    </Grid>
+    <Container ID="Confirm" Anchor="C,C" Size="Full,Full" Hidden="1">
+      <Box Anchor="C,C" Size="Full,Full" Color="0,0,0,176" ConsumeMouse="1"/>
+      <Grid Anchor="C,C" Size="510,172" Style="Grid9Frame" ConsumeMouse="1">
+        <Label ID="Question" Anchor="C,T" Offset="0,36" Font="TwCenMT22" ColorSet="Gold_Medal" WrapWidth="460" String=""/>
+        <GridButton ID="Yes" Style="SmallButton" Anchor="L,B" Offset="42,24" Size="184,38"><Label ID="YesText" Font="TwCenMT20" Anchor="C,C" String=""/></GridButton>
+        <GridButton ID="No" Style="SmallButton" Anchor="R,B" Offset="42,24" Size="184,38"><Label ID="NoText" Font="TwCenMT20" Anchor="C,C" String=""/></GridButton>
+      </Grid>
+    </Container>
+  </Container>
+</Context>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod id="bd10341e-b74c-4887-b901-5eb309305f81" version="1">
+  <Properties>
+    <Name>Ban Nations</Name>
+    <Civ5NetMods>1</Civ5NetMods>
+    <ModuleVersion>1</ModuleVersion>
+    <ReleaseVersion>1.0.0</ReleaseVersion>
+    <Teaser>Баны наций и жеребьёвка / Civilization bans and random picks</Teaser>
+    <Description>Хост исключает нации из жеребьёвки и может включить обязательный случайный выбор. / The host can ban civilizations and require random picks for all players.</Description>
+    <Authors>spirit-of-wars (Civ5NetMods)</Authors>
+    <AffectsSavedGames>0</AffectsSavedGames>
+    <SupportsSinglePlayer>0</SupportsSinglePlayer>
+    <SupportsMultiplayer>1</SupportsMultiplayer>
+    <SupportsHotSeat>0</SupportsHotSeat>
+    <SupportsMac>0</SupportsMac>
+  </Properties>
+  <Dependencies/><References/><Blocks/>
+  <Files>
+    <File import="0">Civ5BanNations.dll</File>
+    <File import="0">C5MLBanNationsLobby.lua</File>
+    <File import="0">C5MLBanNationsLobby.xml</File>
+    <File import="0">C5ML.module</File>
+  </Files>
+</Mod>
