@@ -19,6 +19,7 @@ local active,busy,elapsed,clock=false,false,0,0
 local failed,supported,launching=nil,false,false
 local notices,nextSync={},0
 local syncInterval=1
+local continuationGap=0.5
 local chatGap,repeatGap,windowLimit,windowSeconds=5,30,5,60
 local prefix="[COLOR:158:173:184:255]Ban Nations system message:[ENDCOLOR] "
 local closePanel,refreshBadge
@@ -104,12 +105,13 @@ local function same(s)
     return available() and PreGame.GetSlotStatus(s.pid)==s.status and token(s.pid,s.ai)==s.who
 end
 -- Store only the last minute of send attempts. No pending chat or retry queue.
-local function sendLine(key,line)
+local function sendLine(key,line,continuation)
+    local gap=continuation and continuationGap or chatGap
     while notices[1] and clock-notices[1].at>=windowSeconds do table.remove(notices,1) end
     if #notices>=windowLimit then return end
     for _,sent in ipairs(notices) do
         local age=clock-sent.at
-        if age<chatGap or (key and key==sent.key and age<repeatGap) then return end
+        if age<gap or (key and key==sent.key and age<repeatGap) then return end
     end
     notices[#notices+1]={at=clock,key=key}
     local ok,result=pcall(Network.SendChat,line)

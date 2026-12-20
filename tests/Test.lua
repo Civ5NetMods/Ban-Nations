@@ -181,15 +181,18 @@ local function trial(lang,noticesOnly)
         event(C.Back)
         display(9);display(6,3)
         assert(#chat==6 and chat[6]:sub(1,#intro)==intro)
-        display(2,4);assert(#chat==6)
-        display(1,1);assert(#chat==7)
+        display(6,.4375);assert(#chat==6)
+        display(6,.0625);assert(#chat==7) -- Half a second, even between slot checks.
+        display(2,4.75)
+        event(C.Open);C.Force.check(false);event(C.Back)
+        assert(#chat==7) -- Normal notices still wait five seconds after the second line.
         local text=chat[6]..chat[7]
         for i=0,41 do
             local _,count=text:gsub(string.format("Civ %02d",i),"")
             assert(count==1)
         end
         display(nil,61)
-        display(9);display(6,3);display(nil);steps(30);assert(#chat==8)
+        display(9);display(6,3);display(nil,.25);steps(30);assert(#chat==8)
         event(C.Open)
         for i=1,42 do event(C.Cards.list[1].Remove);event(C.Yes) end
         event(C.Back)

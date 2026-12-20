@@ -177,7 +177,7 @@ local function banSummary()
     local line=intro..table.concat(names,", ").."."
     if chatLength(line)<=255 then return line end
 
-    -- At most one continuation fits the ten-second countdown at the normal chat rate.
+    -- Split at a name boundary, with at most one continuation.
     local cut=0
     for i=1,#names-1 do
         local first=intro..table.concat(names,", ",1,i)..", …"
@@ -209,14 +209,19 @@ local function updateCountdown()
     state.left=left
     if state.done or (left and left>=7) or (not left and clock-state.start<3) then return end
     if state.tail then
-        if state.pool~=pool or sendLine(nil,state.tail)~=nil then state.done=true end
+        if state.pool~=pool or sendLine(nil,state.tail,true)~=nil then state.done=true end
         return
     end
     local line,tail=banSummary()
     if not line then state.done=true;return end
     local sent=sendLine(nil,line)
     if sent==nil then return end -- Recheck current rules only while this countdown is active.
-    if sent and tail then state.tail,state.pool=tail,pool else state.done=true end
+    if sent and tail then
+        state.tail,state.pool=tail,pool
+        state.tailAt=clock+continuationGap
+    else
+        state.done=true
+    end
 end
 local function stop()
     countdownButton,countdown=nil,nil
@@ -233,8 +238,11 @@ end
 local function tick(dt)
     if not active or busy or launching then return end
     clock,elapsed=clock+dt,elapsed+dt
-    if elapsed<0.15 then return end
-    elapsed=0
+    -- Wake on the first frame after the half-second gap without advancing slot checks.
+    local scan=elapsed>=0.15
+    local due=countdown and countdown.tailAt and clock>=countdown.tailAt
+    if not scan and not due then return end
+    if due then countdown.tailAt=nil end
     if not available() then reset();return end
     busy=true
     local read=pcall(updateCountdown)
@@ -242,6 +250,8 @@ local function tick(dt)
         countdownButton,countdown=nil,nil
         log("countdown control unavailable")
     end
+    if not scan then busy=false;return end
+    elapsed=0
     local ok,err=pcall(enforce)
     busy=false
     if not ok and failed~="error" then
