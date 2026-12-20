@@ -30,7 +30,7 @@
 - Запрещённые нации не участвуют в жеребьёвке. Если игрок выберет такую нацию вручную, мод вернёт ему случайный выбор. Разрешённые ручные выборы сохраняются.
 - При обязательном рандоме все участники, включая хоста и ИИ, получают случайные нации из разрешённых.
 - До старта партии у игроков со случайным выбором остаются знаки вопроса. Если разрешённых наций меньше, чем участников, возможны повторы.
-- Примерно через три секунды после начала обратного отсчёта мод отправляет в чат список запрещённых наций, если он не пуст.
+- Примерно через три секунды после начала обратного отсчёта мод отправляет в чат список запрещённых наций или сообщает, что запретов нет.
 - Предупреждения в чате видны всем. Частые повторы пропускаются.
 
 Правила действуют в новых интернет-партиях на обычных картах. Они не применяются при загрузке сохранений, в сценариях WorldBuilder, Hotseat и Pitboss. Восклицательный знак на кнопке означает, что работает только проверка в лобби и игра может выдать запрещённую нацию при жеребьёвке.
@@ -63,7 +63,7 @@ The host's PC saves both the ban list and the random selection setting.
 - The draw excludes banned civilizations. If a player picks one manually, the mod resets their choice to Random. Allowed picks are preserved.
 - With random picks required, everyone gets a random allowed civilization, including the host and AI.
 - Random picks stay hidden behind question marks until launch. Civilizations may repeat if there are fewer allowed civilizations than players.
-- About three seconds into the launch countdown, the mod posts the ban list in chat if any civilizations are banned.
+- About three seconds into the launch countdown, the mod posts the ban list in chat or confirms that no civilizations are banned.
 - Everyone sees chat notices. The mod limits repeated warnings.
 
 Rules apply to new Internet games on standard maps. They do not apply to saved games, WorldBuilder scenarios, Hotseat or Pitboss. An exclamation mark on the button means only the lobby checks are available and the game may assign a banned civilization at launch.

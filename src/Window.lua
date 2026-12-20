@@ -171,7 +171,10 @@ local function banSummary()
     for _,c in ipairs(catalog) do
         if banned[c.key] then names[#names+1]=plain(c.name) end
     end
-    if #names==0 then return end
+    if #names==0 then
+        return prefix..tr("Игра начинается. Забаненные нации отсутствуют.",
+                          "Game starting. No civilizations are banned.")
+    end
     local intro=prefix..tr("Игра начинается. Итоговый список банов — ",
                            "Game starting. Final ban list: ")
     local line=intro..table.concat(names,", ").."."
@@ -213,7 +216,6 @@ local function updateCountdown()
         return
     end
     local line,tail=banSummary()
-    if not line then state.done=true;return end
     local sent=sendLine(nil,line)
     if sent==nil then return end -- Recheck current rules only while this countdown is active.
     if sent and tail then

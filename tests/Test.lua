@@ -196,7 +196,15 @@ local function trial(lang,noticesOnly)
         event(C.Open)
         for i=1,42 do event(C.Cards.list[1].Remove);event(C.Yes) end
         event(C.Back)
-        display(9);display(6,3);display(1,5);assert(#chat==8)
+        local empty=prefix..localized("Игра начинается. Забаненные нации отсутствуют.",
+                                      "Game starting. No civilizations are banned.")
+        display(9);display(7,2);assert(#chat==8)
+        display(6,1);display(1,5);assert(#chat==9 and chat[9]==empty)
+        display(nil,61)
+        event(C.Open);C.Force.check(true);event(C.Back)
+        assert(#chat==10 and chat[10]==enabled)
+        display(nil,6);display(9);display(6,3);display(1,5)
+        assert(#chat==11 and chat[11]==empty)
         assert(not scope and launches==1)
         return
     end
@@ -352,4 +360,4 @@ end
 trial("ru_RU");trial("en_US")
 trial("ru_RU",true);trial("en_US",true)
 trial("ru_RU","countdown");trial("en_US","countdown")
-return "PASS RU/EN countdown, restart, cancellation, long lists, chat, 10 clients, 240 picks, rolling budgets, failure handling, native launch scope, 43 choices in 22 rows, title, back, scroll, late picks, force without bans, random through countdown, preserved manual picks, forced random, banned slot resets, refusal, cleanup, migration, lobby-only fallback"
+return "PASS RU/EN countdown, restart, cancellation, empty and long lists, chat, 10 clients, 240 picks, rolling budgets, failure handling, native launch scope, 43 choices in 22 rows, title, back, scroll, late picks, force without bans, random through countdown, preserved manual picks, forced random, banned slot resets, refusal, cleanup, migration, lobby-only fallback"
