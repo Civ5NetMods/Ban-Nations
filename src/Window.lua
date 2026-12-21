@@ -1,7 +1,6 @@
 local C=Controls
 local selecting,choice,rendering=false,nil,false
 local function text(id,r,e) C[id]:SetText(tr(r,e)) end
-local function title() return tr("Бан наций","Civ bans") end
 local function position()
     local w,h=UIManager:GetScreenSizeVal()
     -- Same size and anchoring as the stock StagingRoom MainGrid.
@@ -29,7 +28,7 @@ end
 refreshBadge=function()
     local n=#catalog-#pool
     local suffix=not supported and " [COLOR_NEGATIVE_TEXT]![ENDCOLOR]" or (force and " *" or "")
-    C.OpenText:SetText(title()..suffix)
+    C.OpenText:SetText(tr("Бан наций","Civ bans")..suffix)
     C.Open:SetToolTipString(not supported and tr("Баны при жеребьёвке недоступны. Работают только правила лобби.","Draw filter unavailable. Lobby rules only.") or tr("Запрещено наций — ","Banned civilizations — ")..n
         ..(force and tr("[NEWLINE]Обязательный рандом включён","[NEWLINE]Random picks required") or ""))
     if not C.Overlay:IsHidden() then note() end
@@ -98,7 +97,8 @@ local function show(add,focus)
     rendering=true
     C.Force:SetCheck(force)
     rendering=false
-    C.Heading:SetText(add and tr("Выбор нации для бана","Choose a civilization to ban") or title())
+    C.Heading:SetText(add and tr("Выбор нации для бана","Choose a civilization to ban")
+                          or tr("Забаненные нации","Banned civilizations"))
     C.BackText:SetText(add and tr("Назад","Back") or tr("Закрыть","Close"))
     C.Cards:DestroyAllChildren()
     local count,target=0,0
@@ -158,75 +158,82 @@ C.Force:RegisterCheckHandler(function(v)
     saveRules()
     announceForce()
 end)
--- StagingRoom starts at 10 and displays floor(remaining). The first 6 on
--- the stock button is just after three seconds. Never infer a start from Ready.
-local countdownButton,countdown
-local function chatLength(text)
-    -- EditBox.MaxLength is measured in characters. Keep whole UTF-8 names.
-    local _,length=text:gsub("[^\128-\191]","")
-    return length
-end
+-- Time continuous readiness in this context, independently of the parent UI.
+local countdown,readinessError
+local readyDelay=3
 local function banSummary()
     local names={}
     for _,c in ipairs(catalog) do
         if banned[c.key] then names[#names+1]=plain(c.name) end
     end
     if #names==0 then
-        return prefix..tr("Игра начинается. Забаненные нации отсутствуют.",
-                          "Game starting. No civilizations are banned.")
+        return prefix..tr("Забаненные нации отсутствуют.","No civilizations are banned.")
     end
-    local intro=prefix..tr("Игра начинается. Итоговый список банов — ",
-                           "Game starting. Final ban list: ")
+    local intro=prefix..tr("Забанены - ","Banned: ")
     local line=intro..table.concat(names,", ").."."
-    if chatLength(line)<=255 then return line end
+    if #line<=chatBytes then return line end
 
     -- Split at a name boundary, with at most one continuation.
     local cut=0
     for i=1,#names-1 do
         local first=intro..table.concat(names,", ",1,i)..", …"
-        if chatLength(first)>255 then break end
+        if #first>chatBytes then break end
         line,cut=first,i
     end
-    if cut==0 then return prefix..tr("Игра начинается. Запрещено наций — ","Game starting. Banned civilizations: ")..#names.."." end
-    local tail="… "..table.concat(names,", ",cut+1).."."
-    if chatLength(prefix..tail)<=255 then return line,prefix..tail end
-    if chatLength(tail)<=255 then return line,tail end
-    -- A custom roster with unusually long names can exceed both lines.
+    if cut==0 then return prefix..tr("Запрещено наций — ","Banned civilizations: ")..#names.."." end
+    local continuation=prefix.."… "
+    local tail=continuation..table.concat(names,", ",cut+1).."."
+    if #tail<=chatBytes then return line,tail end
+    -- If even two lines cannot hold the list, count omitted names explicitly.
     for i=#names-1,cut+1,-1 do
-        tail="… "..table.concat(names,", ",cut+1,i).." (+"..(#names-i)..")."
-        if chatLength(tail)<=255 then return line,tail end
+        tail=continuation..table.concat(names,", ",cut+1,i).." (+"..(#names-i)..")."
+        if #tail<=chatBytes then return line,tail end
     end
-    return line,"… (+"..(#names-cut)..")."
+    return line,continuation.."(+"..(#names-cut)..")."
 end
-local function updateCountdown()
-    if not countdownButton or countdownButton:IsHidden() or not Network.IsEveryoneConnected() then
+local function observeReady()
+    local ok,roster=pcall(readyRoster)
+    if not ok then
+        if not readinessError then log("readiness check failed at line "..(tostring(roster):match(":(%d+):") or "?")) end
+        readinessError=true
         countdown=nil
         return
     end
-    local label=countdownButton.GetText and countdownButton:GetText()
-    local left=type(label)=="string" and tonumber(label:match("(%d+)%D*$")) or nil
-    if not countdown or (left and countdown.left and left>countdown.left) then
-        countdown={start=clock}
+    readinessError=false
+    if not roster then
+        countdown=nil
+    elseif not countdown or countdown.roster~=roster then
+        countdown={roster=roster,due=clock+readyDelay}
+        log("all ready, summary pending")
     end
+end
+local function updateCountdown()
+    observeReady()
     local state=countdown
-    state.left=left
-    if state.done or (left and left>=7) or (not left and clock-state.start<3) then return end
+    if not state or state.done or (state.due and clock<state.due) then return end
+    state.due=nil -- A rate-limited message can retry on the next regular scan.
     if state.tail then
-        if state.pool~=pool or sendLine(nil,state.tail,true)~=nil then state.done=true end
+        if state.pool~=pool then state.done=true;return end
+        local sent=sendLine(nil,state.tail,true)
+        if sent~=nil then
+            state.done=true
+            log((sent and "summary continuation submitted" or "summary continuation failed").." bytes="..#colored(state.tail))
+        end
         return
     end
     local line,tail=banSummary()
     local sent=sendLine(nil,line)
-    if sent==nil then return end -- Recheck current rules only while this countdown is active.
+    if sent==nil then return end
+    log((sent and "summary submitted" or "summary send failed").." bytes="..#colored(line).." parts="..(tail and 2 or 1))
     if sent and tail then
         state.tail,state.pool=tail,pool
-        state.tailAt=clock+continuationGap
+        state.due=clock+continuationGap
     else
         state.done=true
     end
 end
 local function stop()
-    countdownButton,countdown=nil,nil
+    countdown,previewFile,previewLimit=nil,nil,nil
     if active then ContextPtr:ClearUpdate() end
     closePanel()
     C.Open:SetHide(true)
@@ -240,17 +247,16 @@ end
 local function tick(dt)
     if not active or busy or launching then return end
     clock,elapsed=clock+dt,elapsed+dt
-    -- Wake on the first frame after the half-second gap without advancing slot checks.
+    -- Check both deadlines on the first eligible frame without advancing slot checks.
     local scan=elapsed>=0.15
-    local due=countdown and countdown.tailAt and clock>=countdown.tailAt
+    local due=countdown and countdown.due and clock>=countdown.due
     if not scan and not due then return end
-    if due then countdown.tailAt=nil end
     if not available() then reset();return end
     busy=true
-    local read=pcall(updateCountdown)
+    local read,problem=pcall(updateCountdown)
     if not read then
-        countdownButton,countdown=nil,nil
-        log("countdown control unavailable")
+        if countdown then countdown.done,countdown.due=true,nil end
+        log("summary failed at line "..(tostring(problem):match(":(%d+):") or "?"))
     end
     if not scan then busy=false;return end
     elapsed=0
@@ -261,7 +267,7 @@ local function tick(dt)
         failed="error";refreshBadge()
     end
 end
-local function refresh(_,slots)
+local function refresh()
     if busy or launching then return end
     if not available() then reset();return end
     position()
@@ -269,14 +275,13 @@ local function refresh(_,slots)
         local api=entry.module
         supported=link.launchScope and api and api.Supported and api.Supported()==1 or false
         loadRules()
-        local ok,button=pcall(function() return ContextPtr:LookUpControl("../CountdownButton") end)
-        countdownButton=ok and button or nil
-        if not countdownButton then log("countdown control not found") end
         C.Open:SetHide(false)
         active=true
         ContextPtr:SetUpdate(tick)
-        log("ready v1.0.0 native="..tostring(supported).." pool="..#pool.." total="..#catalog)
+        log("ready v1.0.3 native="..tostring(supported).." pool="..#pool.." total="..#catalog)
     end
+    -- A ready box may be cleared and checked again between two periodic scans.
+    observeReady()
 end
 local function input(msg,key)
     if not active or C.Overlay:IsHidden() then return false end

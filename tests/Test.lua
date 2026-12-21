@@ -1,7 +1,10 @@
 local module=[====[@MODULE@]====]
 local bridge=[====[@BRIDGE@
 return cmlDispatch,cmlLaunch]====]
-local function trial(lang,noticesOnly)
+local color,ending="[COLOR:158:173:184:255]","[ENDCOLOR]"
+local prefix=color.."Ban Nation: "
+local sentLines={}
+local function trial(lang,noticesOnly,names)
     local trace,chat,db={}, {}, {}
     local entry={enabled=true,state="ready",Lobby=true,base="lab/"}
     local key="__Civ5ModLoader_12b7b28e_4384_4337_bdca_855387c8b75e"
@@ -24,8 +27,7 @@ local function trial(lang,noticesOnly)
     controls("@IDS@",Controls)
     local C=Controls
     C.Open.hidden=true;C.Overlay.hidden=true;C.Confirm.hidden=true
-    local timer={hidden=true,IsHidden=function(t)return t.hidden end,GetText=function(t)return t.text end}
-    ContextPtr={LookUpControl=function(self,path)assert(path=="../CountdownButton");return timer end,
+    ContextPtr={
     LoadNewContext=function(self,name)
         assert(name=="lab/C5MLBanNationsLobby");assert(loadstring(module))();return {}
     end,SetUpdate=function(self,f)tick=f end,ClearUpdate=function(self)tick=nil end,
@@ -51,13 +53,17 @@ local function trial(lang,noticesOnly)
         local id=43
         return function()
             id=id-1
-            if id>=0 then return {CivID=id,CivKey="CIVILIZATION_"..id,ShortName=string.format("Civ %02d",id),
+            if id>=0 then return {CivID=id,CivKey="CIVILIZATION_"..id,ShortName=(names and names[id+1]) or string.format("Civ %02d",id),
                 IconIndex=id,IconAtlas="C",LeaderIndex=id,LeaderAtlas="L",AIPlayable=1} end
         end
     end}
     Mouse={eLClick=1};KeyEvents={KeyDown=2,KeyUp=3};Keys={VK_ESCAPE=27}
-    SlotStatus={SS_TAKEN=3,SS_COMPUTER=1,SS_OBSERVER=4,SS_OPEN=2};SlotClaim={SLOTCLAIM_RESERVED=1}
+    SlotStatus={SS_TAKEN=3,SS_COMPUTER=1,SS_OBSERVER=4,SS_OPEN=2};SlotClaim={SLOTCLAIM_RESERVED=1,SLOTCLAIM_ASSIGNED=2}
     GameDefines={MAX_MAJOR_CIVS=22}
+    GameInfo={Worlds={[0]={DefaultPlayers=8},[1]={DefaultPlayers=2}}}
+    local world,map,reserved=0,"Test.lua",false
+    local observer,observerReady,guestID=false,false,"guest1"
+    UI={GetMapPreview=function(file)assert(file==map);return {PlayerCount=2,MapSize=0} end}
     local host,ready,saved,started,scenario,connected,dirty=false,false,false,false,false,true,true
     local writes,broadcast,deny,guestReady=0,0,nil,false
     local sameTeam=false
@@ -78,13 +84,15 @@ local function trial(lang,noticesOnly)
     Matchmaking={IsHost=function()return host end,GetLocalID=function()return 4 end,
         GetPlayerList=function()return {{playerID=1,playerName="Guest"},{playerID=4,playerName="Host"}} end}
     Matchmaking.LaunchMultiplayerGame=function() launches=launches+1;if throw then error("test",0) end;return scope and "filtered" or "plain" end
-    Steam={GetPlayerSteamID=function(p)return {ID="guest"..p}end}
+    Steam={GetPlayerSteamID=function(p)return {ID=p==1 and guestID or "guest"..p}end}
     PreGame={IsInternetGame=function()return true end,IsPrivateGame=function()error("privacy checked")end,
         GameStarted=function()return started end,IsHotSeatGame=function()return false end,GetGameOption=function()return false end,
         GetLoadWBScenario=function()return scenario end,GetLoadFileName=function()return saved and "map" or "" end,
-        GetTeam=function(p)return sameTeam and 1 or p end,GetSlotStatus=function(p)return roles[p] or 2 end,GetSlotClaim=function()return 0 end,
+        GetWorldSize=function()return world end,GetMapScript=function()return map end,IsRandomMapScript=function()return map==nil end,
+        GetTeam=function(p)return sameTeam and 1 or p end,GetSlotStatus=function(p)return roles[p] or 2 end,
+        GetSlotClaim=function(p)if reserved and p==2 then return 1 end;return roles[p] and 2 or 0 end,
         GetCivilization=function(p)return c[p] end,IsCivilizationKeyAvailable=function()return true end,
-        IsReady=function(i)if i==1 then return guestReady else return ready end end,
+        IsReady=function(i)if i==1 then return guestReady elseif i==5 then return observerReady elseif i==0 then return false else return ready end end,
         SetReady=function(i,v)assert(i==4);ready=v end,
         SetCivilization=function(p,id)
             assert(host and not saved and not started and p~=5)
@@ -93,8 +101,8 @@ local function trial(lang,noticesOnly)
             c[p]=id
             if dirty then dispatch("refresh") end
         end}
-    Network={IsPlayerConnected=function(i)return connected and i~=5 end,IsEveryoneConnected=function()return connected end,
-        SendChat=function(v)chat[#chat+1]=v end,
+    Network={IsPlayerConnected=function(i)return connected and (i~=5 or observer) end,IsEveryoneConnected=function()return connected end,
+        SendChat=function(v)chat[#chat+1]=v;sentLines[#sentLines+1]=v end,
         BroadcastPlayerInfo=function()broadcast=broadcast+1;dispatch("refresh")end}
     local function refresh() dispatch("refresh",{},{}); if trace[#trace] and trace[#trace]:find("failed") then error(trace[#trace]) end end
     local function steps(n)for i=1,n do assert(tick);tick(.2) end end
@@ -102,17 +110,33 @@ local function trial(lang,noticesOnly)
     refresh();assert(not tick and C.Open.hidden)
     host=true;saved=true;refresh();assert(not tick and C.Open.hidden)
     saved=false;scenario=true;refresh();assert(not tick and C.Open.hidden)
+    if names then
+        local keys={}
+        for i=1,#names do keys[i]="CIVILIZATION_"..(i-1) end
+        db.Bans=table.concat(keys,"|")
+        scenario=false;ready=true;guestReady=true;refresh()
+        tick(3)
+        assert(#chat==1 and #chat[1]<=255,"first chat payload exceeds 255 bytes")
+        tick(.4375);assert(#chat==1)
+        tick(.0625)
+        assert(not chat[2] or #chat[2]<=255,"second chat payload exceeds 255 bytes")
+        local count=#chat
+        tick(6);assert(#chat==count)
+        return chat
+    end
     scenario=false;refresh()
     assert(tick and not C.Open.hidden and C.Open.x+156<=960 and C.Open.y==10 and C.HeaderFrame.height==716)
     ready=true;guestReady=true;steps(9);assert(writes==0 and launch()=='plain' and starts==0)
     ready=false;guestReady=false
-    assert(C.OpenText.text==(lang=="ru_RU" and "Бан наций" or "Civ bans"))
+    local button=lang=="ru_RU" and "Бан наций" or "Civ bans"
+    local heading=lang=="ru_RU" and "Забаненные нации" or "Banned civilizations"
+    assert(C.OpenText.text==button)
     event(C.Open);assert(not C.Overlay.hidden and #C.Cards.list==0 and not C.Empty.hidden)
     local function pick(n)
         local row=C.Cards.list[math.ceil(n/2)]
         return row.Root.list[(n-1)%2+1]
     end
-    assert(C.Heading.text==C.OpenText.text and not C.RulesBar.hidden and C.ChoicePanel.hidden)
+    assert(C.Heading.text==heading and C.OpenText.text==button and not C.RulesBar.hidden and C.ChoicePanel.hidden)
     event(C.Add)
     assert(C.Heading.text==(lang=="ru_RU" and "Выбор нации для бана" or "Choose a civilization to ban"))
     assert(C.Add.hidden and C.RulesBar.hidden and not C.ChoicePanel.hidden and C.AvailableCount.text:find("43$"))
@@ -125,7 +149,7 @@ local function trial(lang,noticesOnly)
     event(C.No);assert(C.Confirm.hidden and C.List.scroll==.7)
     event(pick(15).Pick);event(C.Yes)
     assert(#C.Cards.list==1 and not C.Add.hidden and C.Cards.list[1].Name.text=="Civ 14")
-    assert(C.Heading.text==C.OpenText.text and not C.RulesBar.hidden and C.ChoicePanel.hidden)
+    assert(C.Heading.text==heading and C.OpenText.text==button and not C.RulesBar.hidden and C.ChoicePanel.hidden)
     assert(db.Bans=="CIVILIZATION_14" and C.Cards.list[1].Portrait.icon==14)
     event(C.Cards.list[1].Remove);event(C.No);assert(#C.Cards.list==1)
     event(C.Cards.list[1].Remove);event(C.Yes);assert(#C.Cards.list==0 and db.Bans=="")
@@ -133,78 +157,108 @@ local function trial(lang,noticesOnly)
     event(C.Add);assert(#C.Cards.list==21 and pick(42) and C.AvailableCount.text:find("42$"))
     assert(dispatch("input",KeyEvents.KeyDown,Keys.VK_ESCAPE) and not C.Overlay.hidden)
     event(C.Back);assert(C.Overlay.hidden)
-    local prefix="[COLOR:158:173:184:255]Ban Nations system message:[ENDCOLOR] "
     local function localized(r,e) return lang=="ru_RU" and r or e end
     local randomOnly=prefix..localized("В лобби включен только случайный выбор наций.",
-                                      "Only random civilizations are allowed in this lobby.")
+                                      "Only random civilizations are allowed in this lobby.")..ending
     local enabled=prefix..localized("Хост включил обязательный случайный выбор наций.",
-                                   "The host enabled random-only civilization selection.")
+                                   "The host enabled random-only civilization selection.")..ending
     local disabled=prefix..localized("Хост отключил обязательный случайный выбор наций.",
-                                    "The host disabled random-only civilization selection.")
+                                    "The host disabled random-only civilization selection.")..ending
     local personal=prefix..localized("Игрок Guest выбрал запрещённую нацию — Civ 14. Восстановлен случайный выбор.",
-                                    "Guest picked a banned civilization (Civ 14). Selection reset to Random.")
+                                    "Guest picked a banned civilization (Civ 14). Selection reset to Random.")..ending
     if noticesOnly=="countdown" then
-        local function display(value,dt)
-            timer.hidden=value==nil
-            timer.text=value and localized("Игра начинается через: ","Game Starts In: ")..value or ""
-            tick(dt or .25)
+        local intro=prefix..localized("Забанены - ","Banned: ")
+        local function readyUp()
+            ready,guestReady=true,true
+            refresh()
         end
-        local intro=prefix..localized("Игра начинается. Итоговый список банов — ","Game starting. Final ban list: ")
-        ready=true;guestReady=true
-        steps(18);assert(#chat==0) -- Ready without a real countdown.
-        display(9);display(8,1);display(7,1);display(nil)
-        steps(17);assert(#chat==0) -- Cancelled before the third second.
-        display(9);display(8,1);display(7,1)
+        local function pause()
+            guestReady=false
+            refresh()
+            tick(61)
+        end
+        -- No countdown widget in this child context. Only ready players and eligible maps count.
+        ready=true;tick(4);assert(#chat==0)
+        guestReady=true;connected=false;tick(4);assert(#chat==0)
+        connected=true;sameTeam=true;tick(4);assert(#chat==0)
+        sameTeam=false;reserved=true;tick(4);assert(#chat==0)
+        reserved=false;world=1;tick(4);assert(#chat==0)
+        world=0;map="small.Civ5Map";tick(4);assert(#chat==0)
+        map=nil;world=-1;observer=true;tick(4);assert(#chat==0)
+        observerReady=true;refresh();tick(2.75)
+        observerReady=false;refresh();tick(4);assert(#chat==0)
+        observer=false;map="Test.lua";world=0
+        readyUp();tick(2.75)
+        guestReady=false;refresh();readyUp() -- No tick between these two updates.
+        tick(2.75);assert(#chat==0)
+        ready=false;tick(.25);readyUp();tick(2.75);assert(#chat==0)
+        connected=false;tick(.25);connected=true;refresh()
+        tick(2.75);guestID="replacement";tick(.25);assert(#chat==0)
+        tick(2.75);roles[6]=3;c[6]=-1;refresh();tick(.25);assert(#chat==0)
+        roles[6]=nil;refresh()
+        tick(2.75);refresh()
         event(C.Open);event(C.Add);event(pick(1).Pick);event(C.Yes);event(C.Back)
-        assert(#chat==0)
-        display(6,1)
-        assert(#chat==1 and chat[1]==intro.."Civ 00, Civ 14.")
-        refresh();display(6);display(5,1);display(1,4);assert(#chat==1)
-        display(9);display(7,2);assert(#chat==1) -- Timer restarted without a hidden frame.
-        display(6,1);assert(#chat==2)
-        display(nil,7)
-        display(9)
-        connected=false;display(6,3);display(nil);connected=true
-        assert(#chat==2)
-        timer.GetText=nil
-        display(9);display(7,2.75);assert(#chat==2)
-        display(6,.25);assert(#chat==3)
-        display(nil,61)
-        timer.GetText=function(t)return t.text end
+        tick(.1875);assert(#chat==0)
+        tick(.0625)
+        assert(#chat==1 and chat[1]==intro.."Civ 00, Civ 14."..ending)
+        refresh();tick(6);assert(#chat==1)
+        guestReady=false;refresh();readyUp();tick(2.75);assert(#chat==1)
+        tick(.25);assert(#chat==2)
+        pause()
+        -- Polling alone can start a new interval. Never count the frame before detection.
+        guestReady=true;tick(.25);tick(2.75);assert(#chat==2)
+        tick(.25);assert(#chat==3)
+        pause()
         event(C.Open);C.Force.check(true);event(C.Back)
         assert(#chat==4 and chat[4]==enabled)
-        display(9);display(6,3);assert(#chat==4)
-        display(4,2);assert(#chat==5 and chat[5]==intro.."Civ 00, Civ 14.")
-        display(nil,61)
+        readyUp();tick(3);assert(#chat==4) -- Respect the normal chat gap.
+        tick(2);assert(#chat==5 and chat[5]==intro.."Civ 00, Civ 14."..ending)
+        pause()
         event(C.Open)
         for i=1,40 do event(C.Add);event(pick(1).Pick);event(C.Yes) end
         event(C.Back)
-        display(9);display(6,3)
+        readyUp();tick(3)
         assert(#chat==6 and chat[6]:sub(1,#intro)==intro)
-        display(6,.4375);assert(#chat==6)
-        display(6,.0625);assert(#chat==7) -- Half a second, even between slot checks.
-        display(2,4.75)
+        tick(.4375);assert(#chat==6)
+        tick(.0625);assert(#chat==7)
+        tick(4.75)
         event(C.Open);C.Force.check(false);event(C.Back)
-        assert(#chat==7) -- Normal notices still wait five seconds after the second line.
+        assert(#chat==7)
         local text=chat[6]..chat[7]
         for i=0,41 do
             local _,count=text:gsub(string.format("Civ %02d",i),"")
             assert(count==1)
         end
-        display(nil,61)
-        display(9);display(6,3);display(nil,.25);steps(30);assert(#chat==8)
+        pause()
+        readyUp();tick(3);guestReady=false;tick(.5);steps(30);assert(#chat==8)
+        pause()
         event(C.Open)
         for i=1,42 do event(C.Cards.list[1].Remove);event(C.Yes) end
         event(C.Back)
-        local empty=prefix..localized("Игра начинается. Забаненные нации отсутствуют.",
-                                      "Game starting. No civilizations are banned.")
-        display(9);display(7,2);assert(#chat==8)
-        display(6,1);display(1,5);assert(#chat==9 and chat[9]==empty)
-        display(nil,61)
+        local empty=prefix..localized("Забаненные нации отсутствуют.","No civilizations are banned.")..ending
+        readyUp();tick(2.75);assert(#chat==8)
+        tick(.25);tick(5);assert(#chat==9 and chat[9]==empty)
+        pause()
         event(C.Open);C.Force.check(true);event(C.Back)
         assert(#chat==10 and chat[10]==enabled)
-        display(nil,6);display(9);display(6,3);display(1,5)
+        tick(6);readyUp();tick(3);tick(5)
         assert(#chat==11 and chat[11]==empty)
+        pause()
+        readyUp();tick(2);dispatch("suspend");assert(not tick)
+        refresh();tick(2);assert(#chat==11)
+        tick(1);assert(#chat==12 and chat[12]==empty)
+        pause()
+        -- With an observer host, two teams of AI and human players still count.
+        roles[4]=SlotStatus.SS_OBSERVER
+        readyUp();tick(2.875);assert(#chat==12)
+        guestReady=false;tick(.125);assert(#chat==12)
+        readyUp();tick(3);assert(#chat==13 and chat[13]==empty)
+        pause()
+        -- A missing identity interrupts the timer even when Ready stayed checked.
+        readyUp();tick(2.75);guestID="0";tick(.25);assert(#chat==13)
+        guestID="guest1";refresh();tick(2.75);assert(#chat==13)
+        tick(.25);assert(#chat==14 and chat[14]==empty)
+        for _,line in ipairs(trace) do assert(not line:find("failed"),line) end
         assert(not scope and launches==1)
         return
     end
@@ -284,7 +338,7 @@ local function trial(lang,noticesOnly)
         tick(61)
         Matchmaking.GetPlayerList=function()return {{playerID=1,playerName="[ENDCOLOR]Guest\nX"}} end
         batch(1,1)
-        check(chat[#chat]:find("Guest X",1,true) and not chat[#chat]:sub(#prefix+1):find("%["),"plain player name")
+        check(chat[#chat]:find("Guest X",1,true) and not chat[#chat]:sub(#prefix+1,-#ending-1):find("%["),"plain player name")
         tick(31)
         Matchmaking.GetPlayerList=function()return {{playerID=1,playerName=string.rep("x",280)}} end
         batch(1,1)
@@ -299,6 +353,7 @@ local function trial(lang,noticesOnly)
     connected=true;sameTeam=true;steps(8);assert(writes==1)
     sameTeam=false;steps(8)
     steps(65)
+    assert(#chat==2 and chat[2]:find("Civ 14.",1,true))
     assert(c[4]==7 and c[0]==-1 and c[1]==-1 and c[5]==9 and writes==1 and broadcast==1)
     assert(launch()=="filtered" and not scope and seen=="CIVILIZATION_14" and starts==1 and ends==1)
     assert(forced==false)
@@ -322,7 +377,8 @@ local function trial(lang,noticesOnly)
     ready=true;guestReady=true
     local w,b=writes,broadcast
     steps(65)
-    assert(c[0]==-1 and c[1]==-1 and c[4]==-1 and c[5]==9 and #chat==3 and chat[2]==enabled and chat[3]==randomOnly)
+    assert(c[0]==-1 and c[1]==-1 and c[4]==-1 and c[5]==9 and chat[3]==enabled and chat[4]==randomOnly)
+    assert(#chat==6 and chat[5]:find("Civ 00",1,true) and chat[6]:find("Civ 39",1,true))
     assert(writes==w+3 and broadcast==b+1)
     assert(launch()=="filtered" and not scope and starts==3 and ends==3)
     assert(seen:find("CIVILIZATION_39",1,true) and not seen:find("CIVILIZATION_40",1,true))
@@ -357,7 +413,36 @@ local function trial(lang,noticesOnly)
     assert(launch()=="plain" and starts==ends)
     for _,line in ipairs(trace) do assert(not line:find("check failed") and not line:find("Guest")) end
 end
+-- UTF-8 payloads include the markup, separators and continuation markers.
+local header=prefix.."Забанены - "
+local function checkSplit(names)
+    local chat=trial("ru_RU",nil,names)
+    assert(#chat==2 and chat[1]:sub(1,#header)==header)
+    local separator=", …"..ending
+    local continuation=prefix.."… "
+    assert(chat[1]:sub(-#separator)==separator and chat[2]:sub(1,#continuation)==continuation)
+    local first=chat[1]:sub(#header+1,-#separator-1)
+    local second=chat[2]:sub(#continuation+1,-#ending-1)
+    assert(first..", "..second==table.concat(names,", ")..".")
+    return second
+end
+local mixed={"Англия","Бразилия","Вавилон","Венеция","Гунны","Инки","Испания","Китай",
+             "Марокко","Монголия","Польша","Россия","Франция","Япония"}
+assert(checkSplit(mixed):find("Франция",1,true)==1)
+local oversized=trial("ru_RU",nil,{"Аравия",string.rep("Б",140)})
+assert(#oversized==2 and oversized[2]==prefix.."… (+1)."..ending)
+local countOnly=trial("ru_RU",nil,{string.rep("А",140)})
+assert(#countOnly==1 and countOnly[1]==prefix.."Запрещено наций — 1."..ending)
+local exact={"Аравия","Б"..string.rep("x",255-#header-#ending-#"Аравия, Б.")}
+local single=trial("ru_RU",nil,exact)
+assert(#single==1 and #single[1]==255)
+exact[2]=exact[2].."x"
+checkSplit(exact)
 trial("ru_RU");trial("en_US")
 trial("ru_RU",true);trial("en_US",true)
 trial("ru_RU","countdown");trial("en_US","countdown")
+for _,line in ipairs(sentLines) do
+    assert(#line<=255 and line:sub(1,#prefix)==prefix and line:sub(-#ending)==ending)
+    assert(not line:sub(#color+1,-#ending-1):find("[%[%]]"),"unexpected markup inside message")
+end
 return "PASS RU/EN countdown, restart, cancellation, empty and long lists, chat, 10 clients, 240 picks, rolling budgets, failure handling, native launch scope, 43 choices in 22 rows, title, back, scroll, late picks, force without bans, random through countdown, preserved manual picks, forced random, banned slot resets, refusal, cleanup, migration, lobby-only fallback"

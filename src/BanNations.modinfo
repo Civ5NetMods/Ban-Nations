@@ -3,8 +3,8 @@
   <Properties>
     <Name>Ban Nations</Name>
     <Civ5NetMods>1</Civ5NetMods>
-    <ModuleVersion>1</ModuleVersion>
-    <ReleaseVersion>1.0.0</ReleaseVersion>
+    <ModuleVersion>4</ModuleVersion>
+    <ReleaseVersion>1.0.3</ReleaseVersion>
     <Teaser>Баны наций и жеребьёвка / Civilization bans and random picks</Teaser>
     <Description>Хост исключает нации из жеребьёвки и может включить обязательный случайный выбор. / The host can ban civilizations and require random picks for all players.</Description>
     <Authors>spirit-of-wars (Civ5NetMods)</Authors>

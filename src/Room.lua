@@ -21,7 +21,13 @@ local notices,nextSync={},0
 local syncInterval=1
 local continuationGap=0.5
 local chatGap,repeatGap,windowLimit,windowSeconds=5,30,5,60
-local prefix="[COLOR:158:173:184:255]Ban Nations system message:[ENDCOLOR] "
+-- Reserve both tags in every UTF-8 payload, including continuations.
+local chatColor,chatEnd="[COLOR:158:173:184:255]","[ENDCOLOR]"
+local chatBytes=255-#chatColor-#chatEnd
+local prefix="Ban Nation: "
+local function colored(line)
+    return chatColor..line..chatEnd
+end
 local closePanel,refreshBadge
 local function changed()
     failed=nil
@@ -104,8 +110,60 @@ end
 local function same(s)
     return available() and PreGame.GetSlotStatus(s.pid)==s.status and token(s.pid,s.ai)==s.who
 end
+-- Mirror the map limit in MPGameOptions without loading its screen callbacks.
+local previewFile,previewLimit
+local function playerLimit()
+    local size=PreGame.GetWorldSize()
+    if not PreGame.IsRandomMapScript() then
+        local file=PreGame.GetMapScript()
+        if file and file:lower():match("%.civ5map$") then
+            if previewFile~=file then
+                local map=UI.GetMapPreview(file)
+                if not map then return nil end
+                previewLimit=map.PlayerCount==0 and GameInfo.Worlds[map.MapSize].DefaultPlayers or map.PlayerCount
+                previewFile=file
+            end
+            return previewLimit
+        end
+    end
+    return size<0 and 8 or GameInfo.Worlds[size].DefaultPlayers
+end
+-- StagingRoom checks readiness, opposing teams and assigned seats separately.
+-- Include identities so a replacement in an already-ready slot gets a fresh delay.
+local function readyRoster()
+    local host=Matchmaking.GetLocalID()
+    if not yes(PreGame.IsReady(host)) or not yes(Network.IsEveryoneConnected()) then return end
+    local roster,assigned={},0
+    local firstTeam,opponents,hasHost
+    for pid=0,GameDefines.MAX_MAJOR_CIVS-1 do
+        local status=PreGame.GetSlotStatus(pid)
+        local ai=status==SlotStatus.SS_COMPUTER
+        local human=status==SlotStatus.SS_TAKEN
+        local observer=status==SlotStatus.SS_OBSERVER and (pid==host or yes(Network.IsPlayerConnected(pid)))
+        if status==SlotStatus.SS_OPEN and PreGame.GetSlotClaim(pid)==SlotClaim.SLOTCLAIM_RESERVED then return end
+        if human or ai or observer then
+            if not ai and not yes(PreGame.IsReady(pid)) then return end
+            local who=token(pid,ai)
+            if not who then return end
+            if pid==host and not ai then hasHost=true end
+            local team=-1
+            if not observer then
+                team=PreGame.GetTeam(pid)
+                if type(team)~="number" or team<0 then return end
+                firstTeam=firstTeam or team
+                if team~=firstTeam then opponents=true end
+                if PreGame.GetSlotClaim(pid)==SlotClaim.SLOTCLAIM_ASSIGNED then assigned=assigned+1 end
+            end
+            roster[#roster+1]=pid..":"..who..":"..team
+        end
+    end
+    if not hasHost or not opponents then return end
+    local limit=playerLimit()
+    if limit and assigned<=limit then return table.concat(roster,"|") end
+end
 -- Store only the last minute of send attempts. No pending chat or retry queue.
 local function sendLine(key,line,continuation)
+    if #line>chatBytes then return false end
     local gap=continuation and continuationGap or chatGap
     while notices[1] and clock-notices[1].at>=windowSeconds do table.remove(notices,1) end
     if #notices>=windowLimit then return end
@@ -114,7 +172,7 @@ local function sendLine(key,line,continuation)
         if age<gap or (key and key==sent.key and age<repeatGap) then return end
     end
     notices[#notices+1]={at=clock,key=key}
-    local ok,result=pcall(Network.SendChat,line)
+    local ok,result=pcall(Network.SendChat,colored(line))
     return ok and result~=false
 end
 local function notify(key,text)
@@ -159,7 +217,7 @@ local function warnResets(seats,resets)
                                        "%s picked a banned civilization (%s). Selection reset to Random."),
                                     playerName(player),plain(byID[player.civ].name))
         -- Stay within the chat entry budget without cutting through UTF-8 or tags.
-        if #prefix+#message>255 then
+        if #prefix+#message>chatBytes then
             message=tr("Выбрана запрещённая нация. Восстановлен случайный выбор.",
                        "A banned civilization was selected. Selection reset to Random.")
         end

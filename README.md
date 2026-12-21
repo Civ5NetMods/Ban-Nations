@@ -30,7 +30,7 @@
 - Запрещённые нации не участвуют в жеребьёвке. Если игрок выберет такую нацию вручную, мод вернёт ему случайный выбор. Разрешённые ручные выборы сохраняются.
 - При обязательном рандоме все участники, включая хоста и ИИ, получают случайные нации из разрешённых.
 - До старта партии у игроков со случайным выбором остаются знаки вопроса. Если разрешённых наций меньше, чем участников, возможны повторы.
-- Предупреждения в чате видны всем. Частые повторы пропускаются.
+- Через три секунды после готовности всех участников мод отправляет итоговый список банов в чат. Если кто-то снимет готовность или изменится состав комнаты, отсчёт начнётся заново, когда все будут готовы. Ограничения частоты сообщений могут задержать отправку.
 
 Правила действуют в новых интернет-партиях на обычных картах. Они не применяются при загрузке сохранений, в сценариях WorldBuilder, Hotseat и Pitboss. Восклицательный знак на кнопке означает, что работает только проверка в лобби и игра может выдать запрещённую нацию при жеребьёвке.
 
@@ -62,7 +62,7 @@ The host's PC saves both the ban list and the random selection setting.
 - The draw excludes banned civilizations. If a player picks one manually, the mod resets their choice to Random. Allowed picks are preserved.
 - With random picks required, everyone gets a random allowed civilization, including the host and AI.
 - Random picks stay hidden behind question marks until launch. Civilizations may repeat if there are fewer allowed civilizations than players.
-- Everyone sees chat notices. The mod limits repeated warnings.
+- Once everyone has been ready for three seconds, the mod posts the final ban list in chat. If anyone unchecks Ready or the roster changes, the timer restarts when everyone is ready again. Chat rate limits can delay the message.
 
 Rules apply to new Internet games on standard maps. They do not apply to saved games, WorldBuilder scenarios, Hotseat or Pitboss. An exclamation mark on the button means only the lobby checks are available and the game may assign a banned civilization at launch.
 
