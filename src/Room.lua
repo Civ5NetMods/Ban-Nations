@@ -15,6 +15,7 @@ local function available()
 end
 
 local catalog,byID,pool,banned,force,store
+local showBanInfo=true
 local active,busy,elapsed,clock=false,false,0,0
 local failed,supported,launching=nil,false,false
 local notices,nextSync={},0
@@ -66,6 +67,7 @@ local function loadRules()
             local data=store.GetValue("Bans") or ""
             for key in string.gmatch(data,"[^|]+") do banned[key]=true end
             force=tostring(store.GetValue("Force"))=="1"
+            showBanInfo=tostring(store.GetValue("ShowBanInfo"))~="0"
         end)
         if not ok then store=nil;log("session storage only") end
     end
@@ -163,7 +165,7 @@ local function readyRoster()
 end
 -- Store only the last minute of send attempts. No pending chat or retry queue.
 local function sendLine(key,line,continuation)
-    if #line>chatBytes then return false end
+    if not showBanInfo or #line>chatBytes then return false end
     local gap=continuation and continuationGap or chatGap
     while notices[1] and clock-notices[1].at>=windowSeconds do table.remove(notices,1) end
     if #notices>=windowLimit then return end

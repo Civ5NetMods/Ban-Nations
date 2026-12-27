@@ -33,26 +33,27 @@
   </Container>
   <Container ID="Overlay" Anchor="C,C" Size="Full,Full" Hidden="1">
     <Box Anchor="C,C" Size="Full,Full" Color="0,0,0,168" ConsumeMouse="1"/>
-    <Grid Anchor="C,C" Size="706,624" Style="Grid9DetailFive140" ConsumeMouse="1">
+    <Grid Anchor="C,C" Size="706,664" Style="Grid9DetailFive140" ConsumeMouse="1">
       <Label ID="Heading" Style="MenuTitleCaption" String=""/>
-      <Container ID="ChoicePanel" Anchor="C,T" Offset="0,52" Size="654,478" ConsumeMouse="0" Hidden="1">
-        <Box Anchor="C,C" Size="654,478" Color="12,70,78,176" ConsumeMouse="0"/>
-        <Box Anchor="L,T" Offset="20,24" Size="176,1" Color="222,191,119,164" ConsumeMouse="0"/>
-        <Box Anchor="R,T" Offset="20,24" Size="176,1" Color="222,191,119,164" ConsumeMouse="0"/>
-        <Label ID="AvailableCount" Anchor="C,T" Offset="0,12" Font="TwCenMT20" ColorSet="Gold_Medal" String=""/>
+      <Container ID="ChoicePanel" Anchor="C,T" Offset="0,52" Size="654,518" ConsumeMouse="0" Hidden="1">
+        <Box Anchor="C,C" Size="654,518" Color="12,70,78,176" ConsumeMouse="0"/>
+        <Box Anchor="L,T" Offset="20,44" Size="176,1" Color="222,191,119,164" ConsumeMouse="0"/>
+        <Box Anchor="R,T" Offset="20,44" Size="176,1" Color="222,191,119,164" ConsumeMouse="0"/>
+        <Label ID="AvailableCount" Anchor="C,T" Offset="0,32" Font="TwCenMT20" ColorSet="Gold_Medal" String=""/>
       </Container>
-      <Grid ID="RulesBar" Anchor="C,T" Offset="0,52" Size="654,48" Style="GridBlackIndent8">
-        <CheckBox ID="Force" Anchor="L,C" Offset="14,0" ButtonTexture="assets/UI/Art/Controls/CheckBox2TheBox.dds" Font="TwCenMT20" TextAnchorSide="Right" TextOffset="40,0" IsChecked="0" ConsumeMouse="1"/>
+      <Grid ID="RulesBar" Anchor="C,T" Offset="0,52" Size="654,88" Style="GridBlackIndent8">
+        <CheckBox ID="Force" Anchor="L,C" Offset="14,-20" ButtonTexture="assets/UI/Art/Controls/CheckBox2TheBox.dds" Font="TwCenMT20" TextAnchorSide="Right" TextOffset="40,0" IsChecked="0" ConsumeMouse="1"/>
+        <CheckBox ID="ShowBanInfo" Anchor="L,C" Offset="14,20" ButtonTexture="assets/UI/Art/Controls/CheckBox2TheBox.dds" Font="TwCenMT20" TextAnchorSide="Right" TextOffset="40,0" IsChecked="1" ConsumeMouse="1"/>
         <Label ID="Count" Anchor="R,C" Offset="15,0" ColorSet="Gold_Medal" String=""/>
       </Grid>
-      <ScrollPanel ID="List" Anchor="L,T" Offset="26,109" Size="630,418" Vertical="1">
+      <ScrollPanel ID="List" Anchor="L,T" Offset="26,149" Size="630,418" Vertical="1">
         <ScrollBar Style="VertSlider" Length="381" Offset="0,18" Anchor="R,T" AnchorSide="O,I"/>
         <UpButton Style="ScrollBarUp" Offset="0,0" Anchor="R,T" AnchorSide="O,I"/>
         <DownButton Style="ScrollBarDown" Offset="0,1" Anchor="R,B" AnchorSide="O,I"/>
         <Stack ID="Cards" Anchor="L,T" Size="630,76" StackGrowth="Bottom" Padding="4"/>
       </ScrollPanel>
       <Label ID="Empty" Anchor="C,C" Font="TwCenMT22" ColorSet="Gold_Medal" String=""/>
-      <Label ID="Note" Anchor="C,T" Offset="0,533" TruncateWidth="650" String=""/>
+      <Label ID="Note" Anchor="C,T" Offset="0,573" TruncateWidth="650" String=""/>
       <GridButton ID="Add" Style="SmallButton" Anchor="R,B" Offset="26,28" Size="206,40"><Label ID="AddText" Font="TwCenMT22" Anchor="C,C" String=""/></GridButton>
       <GridButton ID="Back" Style="SmallButton" Anchor="L,B" Offset="26,28" Size="206,40"><Label ID="BackText" Font="TwCenMT22" Anchor="C,C" String=""/></GridButton>
     </Grid>

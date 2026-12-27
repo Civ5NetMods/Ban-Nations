@@ -117,6 +117,11 @@ local function trial(lang,noticesOnly,names)
         scenario=false;ready=true;guestReady=true;refresh()
         tick(3)
         assert(#chat==1 and #chat[1]<=255,"first chat payload exceeds 255 bytes")
+        if noticesOnly=="muteTail" then
+            event(C.Open);C.ShowBanInfo.check(false);C.ShowBanInfo.check(true);event(C.Back)
+            tick(6);assert(#chat==1,"muted continuation leaked")
+            return
+        end
         tick(.4375);assert(#chat==1)
         tick(.0625)
         assert(not chat[2] or #chat[2]<=255,"second chat payload exceeds 255 bytes")
@@ -132,6 +137,7 @@ local function trial(lang,noticesOnly,names)
     local heading=lang=="ru_RU" and "Забаненные нации" or "Banned civilizations"
     assert(C.OpenText.text==button)
     event(C.Open);assert(not C.Overlay.hidden and #C.Cards.list==0 and not C.Empty.hidden)
+    assert(C.ShowBanInfo.checked and C.ShowBanInfo.label==(lang=="ru_RU" and "Показывать информацию о банах" or "Show ban information"))
     local function pick(n)
         local row=C.Cards.list[math.ceil(n/2)]
         return row.Root.list[(n-1)%2+1]
@@ -166,6 +172,22 @@ local function trial(lang,noticesOnly,names)
                                     "The host disabled random-only civilization selection.")..ending
     local personal=prefix..localized("Игрок Guest выбрал запрещённую нацию — Civ 14. Восстановлен случайный выбор.",
                                     "Guest picked a banned civilization (Civ 14). Selection reset to Random.")..ending
+    if noticesOnly=="mute" then
+        event(C.Open);C.ShowBanInfo.check(false);event(C.Back)
+        assert(db.ShowBanInfo=="0")
+        dispatch("leave");dispatch,launch=assert(loadstring(bridge))();refresh()
+        event(C.Open);assert(not C.ShowBanInfo.checked and #C.Cards.list==1)
+        C.Force.check(true);event(C.Back);steps(30)
+        assert(#chat==0 and c[4]==-1 and db.Force=="1")
+        event(C.Open);C.Force.check(false);event(C.Back);steps(30)
+        c[1]=14;tick(.2);assert(c[1]==-1 and #chat==0)
+        ready=true;guestReady=true;refresh();tick(4);assert(#chat==0)
+        event(C.Open);C.ShowBanInfo.check(true);event(C.Back);tick(6)
+        assert(db.ShowBanInfo=="1" and #chat==0)
+        guestReady=false;refresh();guestReady=true;refresh();tick(3)
+        assert(#chat==1 and chat[1]:find("Civ 14",1,true))
+        return
+    end
     if noticesOnly=="countdown" then
         local intro=prefix..localized("Забанены - ","Banned: ")
         local function readyUp()
@@ -429,6 +451,7 @@ end
 local mixed={"Англия","Бразилия","Вавилон","Венеция","Гунны","Инки","Испания","Китай",
              "Марокко","Монголия","Польша","Россия","Франция","Япония"}
 assert(checkSplit(mixed):find("Франция",1,true)==1)
+trial("ru_RU","muteTail",mixed)
 local oversized=trial("ru_RU",nil,{"Аравия",string.rep("Б",140)})
 assert(#oversized==2 and oversized[2]==prefix.."… (+1)."..ending)
 local countOnly=trial("ru_RU",nil,{string.rep("А",140)})
@@ -441,6 +464,7 @@ checkSplit(exact)
 trial("ru_RU");trial("en_US")
 trial("ru_RU",true);trial("en_US",true)
 trial("ru_RU","countdown");trial("en_US","countdown")
+trial("ru_RU","mute");trial("en_US","mute")
 for _,line in ipairs(sentLines) do
     assert(#line<=255 and line:sub(1,#prefix)==prefix and line:sub(-#ending)==ending)
     assert(not line:sub(#color+1,-#ending-1):find("[%[%]]"),"unexpected markup inside message")

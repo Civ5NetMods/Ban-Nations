@@ -23,14 +23,16 @@
 2. Нажмите **«Добавить»**, выберите нацию и подтвердите запрет. Чтобы снять запрет, нажмите **«Убрать»** рядом с нацией.
 3. Если хотите запретить выбирать любую нацию, кроме рандомной, включите **«Обязательный рандом наций»**. Звёздочка на кнопке означает, что режим включён.
 
-Игра сохраняет список и настройку рандома на компьютере хоста.
+4. Снимите галочку **«Показывать информацию о банах»**, чтобы отключить все сообщения мода в чате лобби. По умолчанию галочка включена. Баны и обязательный рандом работают и без сообщений.
+
+Игра сохраняет список банов и обе настройки на компьютере хоста.
 
 ### Как проходит жеребьёвка
 
 - Запрещённые нации не участвуют в жеребьёвке. Если игрок выберет такую нацию вручную, мод вернёт ему случайный выбор. Разрешённые ручные выборы сохраняются.
 - При обязательном рандоме все участники, включая хоста и ИИ, получают случайные нации из разрешённых.
 - До старта партии у игроков со случайным выбором остаются знаки вопроса. Если разрешённых наций меньше, чем участников, возможны повторы.
-- Через три секунды после готовности всех участников мод отправляет итоговый список банов в чат. Если кто-то снимет готовность или изменится состав комнаты, отсчёт начнётся заново, когда все будут готовы. Ограничения частоты сообщений могут задержать отправку.
+- Если сообщения включены, через три секунды после готовности всех участников мод отправляет итоговый список банов в чат. Если кто-то снимет готовность или изменится состав комнаты, отсчёт начнётся заново, когда все будут готовы. Ограничения частоты сообщений могут задержать отправку.
 
 Правила действуют в новых интернет-партиях на обычных картах. Они не применяются при загрузке сохранений, в сценариях WorldBuilder, Hotseat и Pitboss. Восклицательный знак на кнопке означает, что работает только проверка в лобби и игра может выдать запрещённую нацию при жеребьёвке.
 
@@ -55,14 +57,16 @@ If Net Mod Loader lists Ban Nations as available, you can also install it throug
 2. Select **Add**, choose a civilization and confirm. Select **Remove** to lift a ban.
 3. To allow only random picks, turn on **Require random civilizations**. An asterisk on the button indicates that this option is enabled.
 
-The host's PC saves both the ban list and the random selection setting.
+4. Uncheck **Show ban information** to turn off all lobby chat messages from the mod. This option is on by default. Bans and random-only selection still work with messages off.
+
+The host's PC saves the ban list and both settings.
 
 ### How the draw works
 
 - The draw excludes banned civilizations. If a player picks one manually, the mod resets their choice to Random. Allowed picks are preserved.
 - With random picks required, everyone gets a random allowed civilization, including the host and AI.
 - Random picks stay hidden behind question marks until launch. Civilizations may repeat if there are fewer allowed civilizations than players.
-- Once everyone has been ready for three seconds, the mod posts the final ban list in chat. If anyone unchecks Ready or the roster changes, the timer restarts when everyone is ready again. Chat rate limits can delay the message.
+- With messages enabled, the mod posts the final ban list in chat once everyone has been ready for three seconds. If anyone unchecks Ready or the roster changes, the timer restarts when everyone is ready again. Chat rate limits can delay the message.
 
 Rules apply to new Internet games on standard maps. They do not apply to saved games, WorldBuilder scenarios, Hotseat or Pitboss. An exclamation mark on the button means only the lobby checks are available and the game may assign a banned civilization at launch.
 

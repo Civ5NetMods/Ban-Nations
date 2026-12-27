@@ -1,5 +1,6 @@
 local C=Controls
 local selecting,choice,rendering=false,nil,false
+local chatSaveFailed=false
 local function text(id,r,e) C[id]:SetText(tr(r,e)) end
 local function position()
     local w,h=UIManager:GetScreenSizeVal()
@@ -15,6 +16,8 @@ local function note()
         text("Note","Жеребьёвка остановлена. Проверьте слоты и готовность.","Draw stopped. Check player slots and Ready.")
     elseif not store then
         text("Note","Настройки сохранятся только до выхода из игры.","Settings are available for this session only.")
+    elseif chatSaveFailed then
+        text("Note","Не удалось сохранить настройку чата.","Could not save chat setting.")
     elseif #pool<=1 then
         text("Note","Оставьте хотя бы одну доступную нацию.","Keep at least one civilization available.")
     elseif selecting then
@@ -96,6 +99,7 @@ local function show(add,focus)
     C.Add:SetDisabled(not supported or #pool<=1)
     rendering=true
     C.Force:SetCheck(force)
+    C.ShowBanInfo:SetCheck(showBanInfo)
     rendering=false
     C.Heading:SetText(add and tr("Выбор нации для бана","Choose a civilization to ban")
                           or tr("Забаненные нации","Banned civilizations"))
@@ -146,6 +150,9 @@ text("Empty","Запрещённых наций пока нет","No civilizatio
 text("YesText","Да","Yes")
 text("NoText","Нет","No")
 C.Force:GetTextButton():SetText(tr("Обязательный рандом наций","Require random civilizations"))
+C.ShowBanInfo:GetTextButton():SetText(tr("Показывать информацию о банах","Show ban information"))
+C.ShowBanInfo:SetToolTipString(tr("Сообщения в чат лобби о банах, сбросе выбора и обязательном рандоме.",
+    "Post the ban list, pick resets and random-only notices in lobby chat."))
 C.Open:RegisterCallback(Mouse.eLClick,function() show(false) end)
 C.Back:RegisterCallback(Mouse.eLClick,back)
 C.Add:RegisterCallback(Mouse.eLClick,function() show(true) end)
@@ -161,6 +168,20 @@ end)
 -- Time continuous readiness in this context, independently of the parent UI.
 local countdown,readinessError
 local readyDelay=3
+C.ShowBanInfo:RegisterCheckHandler(function(v)
+    if rendering or selecting or choice or not active or C.Overlay:IsHidden() or not available() then return end
+    if showBanInfo==yes(v) then return end
+    showBanInfo=yes(v)
+    -- Never resume a partial list or a rate-limited announcement after muting.
+    if not showBanInfo and countdown and (countdown.tail or not countdown.due) then
+        countdown.done,countdown.due,countdown.tail,countdown.pool=true,nil,nil,nil
+    end
+    if store then
+        chatSaveFailed=not pcall(store.SetValue,"ShowBanInfo",showBanInfo and "1" or "0")
+        if chatSaveFailed then log("could not save chat setting") end
+        note()
+    end
+end)
 local function banSummary()
     local names={}
     for _,c in ipairs(catalog) do
@@ -212,6 +233,7 @@ local function updateCountdown()
     local state=countdown
     if not state or state.done or (state.due and clock<state.due) then return end
     state.due=nil -- A rate-limited message can retry on the next regular scan.
+    if not showBanInfo then state.done=true;return end
     if state.tail then
         if state.pool~=pool then state.done=true;return end
         local sent=sendLine(nil,state.tail,true)
