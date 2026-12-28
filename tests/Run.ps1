@@ -10,6 +10,7 @@ function Get-InstanceIds([string]$name){
     ($nodes|ForEach-Object {$_.ID}) -join ','
 }
 if(!$xml.SelectSingleNode('//ScrollPanel[@Vertical="1"]/Stack[@ID="Cards"]')){throw 'Scroll panel layout'}
+if(!$xml.SelectSingleNode('//CheckBox[@ID="ShowBanInfo" and @Hidden="1"]')){throw 'Chat control must start hidden'}
 $open=$xml.SelectSingleNode('//*[@ID="Open"]')
 $back=$xml.SelectSingleNode('//*[@ID="Back"]')
 $add=$xml.SelectSingleNode('//*[@ID="Add"]')

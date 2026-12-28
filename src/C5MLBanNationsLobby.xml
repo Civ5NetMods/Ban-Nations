@@ -42,8 +42,8 @@
         <Label ID="AvailableCount" Anchor="C,T" Offset="0,32" Font="TwCenMT20" ColorSet="Gold_Medal" String=""/>
       </Container>
       <Grid ID="RulesBar" Anchor="C,T" Offset="0,52" Size="654,88" Style="GridBlackIndent8">
-        <CheckBox ID="Force" Anchor="L,C" Offset="14,-20" ButtonTexture="assets/UI/Art/Controls/CheckBox2TheBox.dds" Font="TwCenMT20" TextAnchorSide="Right" TextOffset="40,0" IsChecked="0" ConsumeMouse="1"/>
-        <CheckBox ID="ShowBanInfo" Anchor="L,C" Offset="14,20" ButtonTexture="assets/UI/Art/Controls/CheckBox2TheBox.dds" Font="TwCenMT20" TextAnchorSide="Right" TextOffset="40,0" IsChecked="1" ConsumeMouse="1"/>
+        <CheckBox ID="Force" Anchor="L,C" Offset="14,0" ButtonTexture="assets/UI/Art/Controls/CheckBox2TheBox.dds" Font="TwCenMT20" TextAnchorSide="Right" TextOffset="40,0" IsChecked="0" ConsumeMouse="1"/>
+        <CheckBox ID="ShowBanInfo" Hidden="1" Anchor="L,C" Offset="14,20" ButtonTexture="assets/UI/Art/Controls/CheckBox2TheBox.dds" Font="TwCenMT20" TextAnchorSide="Right" TextOffset="40,0" IsChecked="1" ConsumeMouse="1"/>
         <Label ID="Count" Anchor="R,C" Offset="15,0" ColorSet="Gold_Medal" String=""/>
       </Grid>
       <ScrollPanel ID="List" Anchor="L,T" Offset="26,149" Size="630,418" Vertical="1">

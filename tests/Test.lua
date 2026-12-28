@@ -4,8 +4,14 @@ return cmlDispatch,cmlLaunch]====]
 local color,ending="[COLOR:158:173:184:255]","[ENDCOLOR]"
 local prefix=color.."Ban Nation: "
 local sentLines={}
+local owner=assert(module:match('local AUTHOR_ID%s*=%s*"(%d+)"'))
+assert(#owner==17)
+local other=owner:sub(1,16)..(owner:sub(-1)=="0" and "1" or "0")
 local function trial(lang,noticesOnly,names)
     local trace,chat,db={}, {}, {}
+    local author=noticesOnly=="mute" or noticesOnly=="muteTail"
+    local me=author and owner or other
+    if not author then db.ShowBanInfo="0" end
     local entry={enabled=true,state="ready",Lobby=true,base="lab/"}
     local key="__Civ5ModLoader_12b7b28e_4384_4337_bdca_855387c8b75e"
     PopupPriority={[key]={registry="lab",owner=key,status="done",items={BanNations=entry},order={{id="BanNations"}}}}
@@ -84,7 +90,8 @@ local function trial(lang,noticesOnly,names)
     Matchmaking={IsHost=function()return host end,GetLocalID=function()return 4 end,
         GetPlayerList=function()return {{playerID=1,playerName="Guest"},{playerID=4,playerName="Host"}} end}
     Matchmaking.LaunchMultiplayerGame=function() launches=launches+1;if throw then error("test",0) end;return scope and "filtered" or "plain" end
-    Steam={GetPlayerSteamID=function(p)return {ID=p==1 and guestID or "guest"..p}end}
+    Steam={GetPlayerSteamID=function(p)return {ID=p==1 and guestID or "guest"..p}end,
+        GetMySteamID=function()return {ID=me}end}
     PreGame={IsInternetGame=function()return true end,IsPrivateGame=function()error("privacy checked")end,
         GameStarted=function()return started end,IsHotSeatGame=function()return false end,GetGameOption=function()return false end,
         GetLoadWBScenario=function()return scenario end,GetLoadFileName=function()return saved and "map" or "" end,
@@ -118,7 +125,7 @@ local function trial(lang,noticesOnly,names)
         tick(3)
         assert(#chat==1 and #chat[1]<=255,"first chat payload exceeds 255 bytes")
         if noticesOnly=="muteTail" then
-            event(C.Open);C.ShowBanInfo.check(false);C.ShowBanInfo.check(true);event(C.Back)
+            event(C.Open);assert(not C.ShowBanInfo.hidden);C.ShowBanInfo.check(false);C.ShowBanInfo.check(true);event(C.Back)
             tick(6);assert(#chat==1,"muted continuation leaked")
             return
         end
@@ -137,7 +144,39 @@ local function trial(lang,noticesOnly,names)
     local heading=lang=="ru_RU" and "Забаненные нации" or "Banned civilizations"
     assert(C.OpenText.text==button)
     event(C.Open);assert(not C.Overlay.hidden and #C.Cards.list==0 and not C.Empty.hidden)
-    assert(C.ShowBanInfo.checked and C.ShowBanInfo.label==(lang=="ru_RU" and "Показывать информацию о банах" or "Show ban information"))
+    assert(C.ShowBanInfo.hidden==not author and C.Force.y==(author and -20 or 0))
+    if author then
+        assert(C.ShowBanInfo.checked and C.ShowBanInfo.label==(lang=="ru_RU" and "Показывать информацию о банах" or "Show ban information"))
+    else
+        C.ShowBanInfo.check(true)
+        assert(db.ShowBanInfo=="0")
+    end
+    if noticesOnly=="identity" then
+        local read=Steam.GetMySteamID
+        local function reopen()
+            event(C.Back);event(C.Open)
+        end
+        guestID=owner
+        reopen();assert(C.ShowBanInfo.hidden)
+        me=owner
+        reopen();assert(not C.ShowBanInfo.hidden and not C.ShowBanInfo.checked)
+        me=other
+        C.ShowBanInfo.check(true);assert(db.ShowBanInfo=="0")
+        reopen();assert(C.ShowBanInfo.hidden)
+        C.Force.check(true);assert(#chat==1)
+        me=tonumber(owner)
+        reopen();assert(C.ShowBanInfo.hidden)
+        Steam.GetMySteamID=nil
+        reopen();assert(C.ShowBanInfo.hidden)
+        Steam.GetMySteamID=function()error("Steam unavailable")end
+        reopen();assert(C.ShowBanInfo.hidden)
+        event(C.Back);tick(6)
+        ready=true;guestReady=true;refresh();tick(3)
+        assert(#chat==2 and db.ShowBanInfo=="0")
+        Steam.GetMySteamID=read;me=owner
+        event(C.Open);assert(not C.ShowBanInfo.hidden and not C.ShowBanInfo.checked)
+        return
+    end
     local function pick(n)
         local row=C.Cards.list[math.ceil(n/2)]
         return row.Root.list[(n-1)%2+1]
@@ -465,6 +504,7 @@ trial("ru_RU");trial("en_US")
 trial("ru_RU",true);trial("en_US",true)
 trial("ru_RU","countdown");trial("en_US","countdown")
 trial("ru_RU","mute");trial("en_US","mute")
+trial("ru_RU","identity");trial("en_US","identity")
 for _,line in ipairs(sentLines) do
     assert(#line<=255 and line:sub(1,#prefix)==prefix and line:sub(-#ending)==ending)
     assert(not line:sub(#color+1,-#ending-1):find("[%[%]]"),"unexpected markup inside message")

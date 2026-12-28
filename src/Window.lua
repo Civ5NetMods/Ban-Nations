@@ -16,7 +16,7 @@ local function note()
         text("Note","Жеребьёвка остановлена. Проверьте слоты и готовность.","Draw stopped. Check player slots and Ready.")
     elseif not store then
         text("Note","Настройки сохранятся только до выхода из игры.","Settings are available for this session only.")
-    elseif chatSaveFailed then
+    elseif chatSaveFailed and isAuthor() then
         text("Note","Не удалось сохранить настройку чата.","Could not save chat setting.")
     elseif #pool<=1 then
         text("Note","Оставьте хотя бы одну доступную нацию.","Keep at least one civilization available.")
@@ -99,7 +99,10 @@ local function show(add,focus)
     C.Add:SetDisabled(not supported or #pool<=1)
     rendering=true
     C.Force:SetCheck(force)
-    C.ShowBanInfo:SetCheck(showBanInfo)
+    local author=not add and isAuthor()
+    C.Force:SetOffsetVal(14,author and -20 or 0)
+    C.ShowBanInfo:SetHide(not author)
+    if author then C.ShowBanInfo:SetCheck(chatPreference()) end
     rendering=false
     C.Heading:SetText(add and tr("Выбор нации для бана","Choose a civilization to ban")
                           or tr("Забаненные нации","Banned civilizations"))
@@ -170,7 +173,7 @@ local countdown,readinessError
 local readyDelay=3
 C.ShowBanInfo:RegisterCheckHandler(function(v)
     if rendering or selecting or choice or not active or C.Overlay:IsHidden() or not available() then return end
-    if showBanInfo==yes(v) then return end
+    if C.ShowBanInfo:IsHidden() or not isAuthor() or chatPreference()==yes(v) then return end
     showBanInfo=yes(v)
     -- Never resume a partial list or a rate-limited announcement after muting.
     if not showBanInfo and countdown and (countdown.tail or not countdown.due) then
@@ -233,7 +236,7 @@ local function updateCountdown()
     local state=countdown
     if not state or state.done or (state.due and clock<state.due) then return end
     state.due=nil -- A rate-limited message can retry on the next regular scan.
-    if not showBanInfo then state.done=true;return end
+    if not messagesEnabled() then state.done=true;return end
     if state.tail then
         if state.pool~=pool then state.done=true;return end
         local sent=sendLine(nil,state.tail,true)
