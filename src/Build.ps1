@@ -43,6 +43,7 @@ foreach($file in $meta.Mod.Files.File){
     if($file.InnerText -cnotin $files){throw 'Unexpected metadata'}
     $file.SetAttribute('md5',(Get-FileHash -LiteralPath "$package\$($file.InnerText)" -Algorithm MD5).Hash)
 }
+Add-ModuleIcon -Metadata $meta -Path $package -Source "$PSScriptRoot\Icon.dds" -Release:$Release
 [IO.File]::WriteAllText("$package\BanNations.modinfo",$meta.OuterXml,$utf)
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 $staging=Join-Path $out ('build-'+[guid]::NewGuid().ToString('N'))
