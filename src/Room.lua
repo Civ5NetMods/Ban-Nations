@@ -43,7 +43,7 @@ local chatGap,repeatGap,windowLimit,windowSeconds=5,30,5,60
 -- Reserve both tags in every UTF-8 payload, including continuations.
 local chatColor,chatEnd="[COLOR:158:173:184:255]","[ENDCOLOR]"
 local chatBytes=255-#chatColor-#chatEnd
-local prefix="Ban Nation: "
+local prefix="Ban Nations: "
 local function colored(line)
     return chatColor..line..chatEnd
 end

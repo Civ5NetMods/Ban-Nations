@@ -2,7 +2,7 @@ local module=[====[@MODULE@]====]
 local bridge=[====[@BRIDGE@
 return cmlDispatch,cmlLaunch]====]
 local color,ending="[COLOR:158:173:184:255]","[ENDCOLOR]"
-local prefix=color.."Ban Nation: "
+local prefix=color.."Ban Nations: "
 local sentLines={}
 local owner=assert(module:match('local AUTHOR_ID%s*=%s*"(%d+)"'))
 assert(#owner==17)
