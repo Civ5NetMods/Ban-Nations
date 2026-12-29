@@ -1,4 +1,4 @@
 {
-  "ru": "Позволяет банить нации в сетевом режиме Civilization V. Мод нужен только хосту.",
-  "en": "Ban specific civilizations in Civilization V multiplayer. Only the host needs the mod."
+  "ru": "Забаненные нации нельзя пикнуть в лобби, и они не выпадут на рандоме. Если хотите, чтобы все играли на рандоме, поставьте галочку «Запретить пик в лобби». Список банов сохраняется между партиями. Мод нужен только хосту.",
+  "en": "Banned civs can’t be picked in the lobby or assigned at random. Check “Disable civ picks in the lobby” to make everyone go random. Your ban list carries over between games. Only the host needs the mod."
 }
