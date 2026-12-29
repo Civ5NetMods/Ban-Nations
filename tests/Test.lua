@@ -145,6 +145,7 @@ local function trial(lang,noticesOnly,names)
     assert(C.OpenText.text==button)
     event(C.Open);assert(not C.Overlay.hidden and #C.Cards.list==0 and not C.Empty.hidden)
     assert(C.ShowBanInfo.hidden==not author and C.Force.y==(author and -20 or 0))
+    assert(C.Force.label==(lang=="ru_RU" and "Запретить пик в лобби" or "Disable civ picks in the lobby"))
     if author then
         assert(C.ShowBanInfo.checked and C.ShowBanInfo.label==(lang=="ru_RU" and "Показывать информацию о банах" or "Show ban information"))
     else

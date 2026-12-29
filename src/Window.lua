@@ -33,7 +33,7 @@ refreshBadge=function()
     local suffix=not supported and " [COLOR_NEGATIVE_TEXT]![ENDCOLOR]" or (force and " *" or "")
     C.OpenText:SetText(tr("Бан наций","Civ bans")..suffix)
     C.Open:SetToolTipString(not supported and tr("Баны при жеребьёвке недоступны. Работают только правила лобби.","Draw filter unavailable. Lobby rules only.") or tr("Запрещено наций — ","Banned civilizations — ")..n
-        ..(force and tr("[NEWLINE]Обязательный рандом включён","[NEWLINE]Random picks required") or ""))
+        ..(force and tr("[NEWLINE]Пик в лобби запрещён","[NEWLINE]Civ picks are disabled in the lobby") or ""))
     if not C.Overlay:IsHidden() then note() end
 end
 local function cancel()
@@ -152,10 +152,10 @@ text("AddText","Добавить","Add")
 text("Empty","Запрещённых наций пока нет","No civilizations banned")
 text("YesText","Да","Yes")
 text("NoText","Нет","No")
-C.Force:GetTextButton():SetText(tr("Обязательный рандом наций","Require random civilizations"))
+C.Force:GetTextButton():SetText(tr("Запретить пик в лобби","Disable civ picks in the lobby"))
 C.ShowBanInfo:GetTextButton():SetText(tr("Показывать информацию о банах","Show ban information"))
-C.ShowBanInfo:SetToolTipString(tr("Сообщения в чат лобби о банах, сбросе выбора и обязательном рандоме.",
-    "Post the ban list, pick resets and random-only notices in lobby chat."))
+C.ShowBanInfo:SetToolTipString(tr("Сообщения в чат лобби о банах, сбросе выбора и запрете пика.",
+    "Post the ban list, pick resets and changes to lobby pick rules in chat."))
 C.Open:RegisterCallback(Mouse.eLClick,function() show(false) end)
 C.Back:RegisterCallback(Mouse.eLClick,back)
 C.Add:RegisterCallback(Mouse.eLClick,function() show(true) end)
