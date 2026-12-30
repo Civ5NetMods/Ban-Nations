@@ -356,7 +356,7 @@ local function refresh()
         C.Open:SetHide(false)
         active=true
         ContextPtr:SetUpdate(tick)
-        log("ready v1.1.1 native="..tostring(supported).." pool="..#pool.." total="..#catalog)
+        log("ready v1.1.2 native="..tostring(supported).." pool="..#pool.." total="..#catalog)
     end
     -- A ready box may be cleared and checked again between two periodic scans.
     observeReady()
