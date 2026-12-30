@@ -63,7 +63,7 @@ extern "C" int run(){
             CHECK(a==scope.human && b==scope.ai);
             CHECK(released==opened);
         }
-        CHECK(scope.passes==2 && scope.invalid==0 && scope.skips==2*(43-left));
+        CHECK(scope.passes==2 && !scope.poolErrors && !scope.slotErrors && scope.skips==2*(43-left));
         CHECK(endScope() && ctx.api==api && endScope());
     }
     CHECK(beginScope(&ctx,api,base,"C01|C02",7,false,22));
@@ -90,13 +90,23 @@ extern "C" int run(){
         for(int i=0;i<3;++i){civ[i]=10+i;leader[i]=50+i;}
         CHECK(scope.humans(&ctx,base+0xa5,tid)==(bans?42:43));
         for(int i=0;i<3;++i)CHECK(civ[i]==10+i && leader[i]==50+i);
-        CHECK(scope.invalid==0 && scope.resets==(force?3:2) && released==opened);
+        CHECK(!scope.poolErrors && !scope.slotErrors && scope.resets==(force?3:2) && released==opened);
         CHECK(endScope() && ctx.api==api);
     }
-    // A refused reset must be visible in the diagnostic counter.
+    // Bad catalog data must leave both stock counts and candidates intact.
+    CHECK(beginScope(&ctx,api,base,"C01",3,false,22));
+    names[3][0]=0;
+    CHECK(scope.humans(&ctx,base+0xa5,tid)==43 && scope.poolErrors==1 && !scope.slotErrors);
+    CHECK(scope.computers(&ctx,base+0xb3,tid)==42);
+    Context *stock=scope.civilization(&ctx,1,base+0x10f,tid);
+    CHECK(stock==items+1);drop(stock);
+    CHECK(endScope() && released==opened);
+    names[3][0]='C';
+    // A refused reset still permits filtering of random candidates.
     deny=0;civ[0]=1;leader[0]=33;
     CHECK(beginScope(&ctx,api,base,"C01",3,false,22));
-    CHECK(scope.humans(&ctx,base+0xa5,tid)==42 && scope.invalid==1);
+    CHECK(scope.humans(&ctx,base+0xa5,tid)==42 && !scope.poolErrors && scope.slotErrors==1);
+    CHECK(!scope.civilization(&ctx,1,base+0x10f,tid) && civ[0]==1);
     CHECK(leader[0]==33 && scope.resets==0 && endScope() && released==opened);
     return 0;
 }

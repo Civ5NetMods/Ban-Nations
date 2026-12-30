@@ -59,9 +59,11 @@ static int finish(VM *L){
     lua_pushinteger(L,endScope());
     lua_pushinteger(L,scope.passes);
     lua_pushinteger(L,scope.skips);
-    lua_pushinteger(L,scope.invalid);
+    lua_pushinteger(L,scope.poolErrors+scope.slotErrors);
     lua_pushinteger(L,scope.resets);
-    return 5;
+    lua_pushinteger(L,scope.poolErrors);
+    lua_pushinteger(L,scope.slotErrors);
+    return 7;
 }
 static int idle(VM *L){
     lua_pushinteger(L,scope.ctx?0:1);

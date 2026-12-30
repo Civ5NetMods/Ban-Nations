@@ -15,6 +15,7 @@ local function available()
 end
 
 local catalog,byID,pool,banned,force,store
+local banList,retryRead,pendingSync,readyStep
 -- Steam returns the local account as a decimal string. Lua numbers lose precision here.
 local AUTHOR_ID = "76561198157546799"
 local function isAuthor()
@@ -25,8 +26,8 @@ end
 local showBanInfo
 local function chatPreference()
     if showBanInfo==nil then
-        local ok,value=false,nil
-        if store then ok,value=pcall(store.GetValue,"ShowBanInfo") end
+        if not store then return true end
+        local ok,value=pcall(store.GetValue,"ShowBanInfo")
         showBanInfo=not ok or tostring(value)~="0"
     end
     return showBanInfo
@@ -47,14 +48,49 @@ local prefix="Ban Nations • "
 local function colored(line)
     return chatColor..line..chatEnd
 end
-local closePanel,refreshBadge
+local closePanel,refreshBadge,redraw
+local function checkDraw()
+    local api=entry.module
+    if not (link.launchScope and api and api.Supported and api.BeginDraw and api.EndDraw) then return false end
+    local ok,result=pcall(api.Supported)
+    return ok and result==1
+end
+local function retryDraw()
+    if not supported and checkDraw() then
+        supported=true
+        refreshBadge()
+    end
+end
 local function changed()
     failed=nil
+    local keys={}
     pool={}
     for _,c in ipairs(catalog) do
-        if not banned[c.key] then pool[#pool+1]=c end
+        if banned[c.key] then keys[#keys+1]=c.key else pool[#pool+1]=c end
     end
+    banList=table.concat(keys,"|")
     refreshBadge()
+end
+local function readRules()
+    -- Do not publish half a profile if reading Force fails after Bans.
+    local db=Modding.OpenUserData("Civ5NationRules",1)
+    local rules={}
+    for key in string.gmatch(db.GetValue("Bans") or "","[^|]+") do rules[key]=true end
+    local random=tostring(db.GetValue("Force"))=="1"
+    store,banned,force,retryRead=db,rules,random,nil
+end
+local function tryRead()
+    if pcall(readRules) then return true end
+    if not retryRead then log("rules unavailable, retrying") end
+    retryRead=clock+2
+    banned,force={},false
+    return false
+end
+local function recoverRules()
+    if retryRead and tryRead() then
+        changed()
+        redraw()
+    end
 end
 local function loadRules()
     local items,index={},{}
@@ -77,20 +113,12 @@ local function loadRules()
         return d<0
     end)
     byID,catalog=index,items
-    if not banned then
-        banned,force={},false
-        local ok=pcall(function()
-            -- Keep the original data key so existing hosts retain their bans and random setting.
-            store=Modding.OpenUserData("Civ5NationRules",1)
-            local data=store.GetValue("Bans") or ""
-            for key in string.gmatch(data,"[^|]+") do banned[key]=true end
-            force=tostring(store.GetValue("Force"))=="1"
-        end)
-        if not ok then store=nil;log("session storage only") end
-    end
+    if not banned or retryRead then tryRead() end
     changed()
 end
 local function saveRules()
+    -- An explicit edit wins for this session. Never overwrite an unread profile.
+    retryRead=nil
     changed()
     if not store then return end
     local keys={}
@@ -268,11 +296,33 @@ local function commit(seats,values)
         end
         return false
     end
-    if #touched>0 then
-        local sent,result=pcall(Network.BroadcastPlayerInfo)
-        if not sent or result==false then return false end
+    return touched
+end
+-- Broadcast current state only. A retry never writes a slot a second time.
+local function broadcast(touched)
+    local sent,result=pcall(Network.BroadcastPlayerInfo)
+    if sent and result~=false then
+        pendingSync=nil
+    else
+        if not pendingSync then log("player info broadcast refused") end
+        pendingSync={slots=touched,due=touched and clock+syncInterval}
     end
-    return true
+    refreshBadge()
+    return not pendingSync
+end
+local function retryBroadcast()
+    local task=pendingSync
+    if not task or not task.due or clock<task.due then return end
+    task.due=nil
+    for _,s in ipairs(task.slots) do
+        if not same(s) or PreGame.GetCivilization(s.pid)~=-1 then
+            pendingSync=nil
+            refreshBadge()
+            return
+        end
+    end
+    nextSync=clock+syncInterval
+    broadcast(nil)
 end
 -- A lobby update may only return explicit picks to Random. Never choose a
 -- civilization or broadcast the result of the draw from Lua.
@@ -280,7 +330,8 @@ local function hasRules()
     return force or #pool<#catalog
 end
 local function enforce()
-    if clock<nextSync or not hasRules() then return end
+    if clock<nextSync then return end
+    if not hasRules() then retryBroadcast();return end
     local seats=readRoom()
     local resets={}
     for _,s in ipairs(seats) do
@@ -289,11 +340,12 @@ local function enforce()
             resets[s.pid]=-1
         end
     end
-    if not next(resets) then return end
+    if not next(resets) then retryBroadcast();return end
     -- One budget for the whole room, including rejected attempts. Re-read all
     -- slots on the next pass so a changed or vacated seat never gets a stale reset.
     nextSync=clock+syncInterval
-    if not commit(seats,resets) then
+    local touched=commit(seats,resets)
+    if not touched then
         if not failed then log("slot reset refused") end
         failed="slot";refreshBadge();return
     end
@@ -303,8 +355,7 @@ local function enforce()
         end
     end
     failed=nil
-    refreshBadge()
-    warnResets(seats,resets)
+    if broadcast(touched) then warnResets(seats,resets) end
 end
 local function block(why)
     failed=why
@@ -313,13 +364,19 @@ local function block(why)
     return true
 end
 local function beforeLaunch(defer)
-    if not available() or not catalog or not hasRules() then return false end
+    if not available() or not catalog then return false end
+    if readyStep and (readyStep=="clear" or not yes(PreGame.IsReady(Matchmaking.GetLocalID()))) then
+        return block("ready")
+    end
+    if retryRead then recoverRules() end
+    if not hasRules() then return false end
+    if busy or launching then return block("busy") end
+    retryDraw()
     if not supported then
         closePanel()
         log("stock draw, native rules unavailable")
         return false
     end
-    if busy or launching then return block("busy") end
     local seats,incomplete=readRoom()
     if incomplete or not Network.IsEveryoneConnected() then return block("slots") end
     for _,s in ipairs(seats) do
@@ -328,10 +385,9 @@ local function beforeLaunch(defer)
         if s.civ>=0 and not c then return block("unknown civilization") end
     end
     closePanel()
-    local keys,hasAI={},false
+    local hasAI=false
     for _,c in ipairs(catalog) do
-        if banned[c.key] then keys[#keys+1]=c.key
-        elseif c.ai then hasAI=true end
+        if not banned[c.key] and c.ai then hasAI=true;break end
     end
     if #pool==0 or not hasAI then return block("empty pool") end
     local api=entry.module
@@ -339,12 +395,13 @@ local function beforeLaunch(defer)
     defer(function(launched)
         launching=false
         if opened then
-            local restored,passes,excluded,invalid,resets=api.EndDraw()
+            local restored,passes,excluded,invalid,resets,poolErrors,slotErrors=api.EndDraw()
             log("native launched="..tostring(launched).." restored="..tostring(restored)
-                .." passes="..tostring(passes).." excluded="..tostring(excluded).." invalid="..tostring(invalid).." resets="..tostring(resets))
+                .." passes="..tostring(passes).." excluded="..tostring(excluded).." invalid="..tostring(invalid).." resets="..tostring(resets)
+                .." poolErrors="..tostring(poolErrors).." slotErrors="..tostring(slotErrors))
         end
     end)
-    if api.BeginDraw(table.concat(keys,"|"),force,GameDefines.MAX_MAJOR_CIVS)~=1 then return block("native") end
+    if api.BeginDraw(banList,force,GameDefines.MAX_MAJOR_CIVS)~=1 then return block("native") end
     opened,launching=true,true
     return false
 end

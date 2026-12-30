@@ -18,6 +18,8 @@ local function trial(lang,noticesOnly,names)
     print=function(s) trace[#trace+1]=s end
     local function noop() end
     local tick,dispatch,launch
+    local localUpdates=0
+    Events={PreGameDirty=function()localUpdates=localUpdates+1;dispatch("refresh")end}
     local function control()
         return {hidden=false,SetText=function(t,v)t.text=v end,SetToolTipString=noop,SetSizeY=function(t,y)t.height=y end,SetOffsetVal=function(t,x,y)t.x=x;t.y=y end,
             GetTextButton=function(t)return {SetText=function(_,v)t.label=v end} end,
@@ -83,7 +85,7 @@ local function trial(lang,noticesOnly,names)
             seen=keys;starts=starts+1;scope=true;return 1
         end,
         EndDraw=function()
-            assert(scope);ends=ends+1;scope=false;return 1,2,2,0,0
+            assert(scope);ends=ends+1;scope=false;return 1,2,2,0,0,0,0
         end}
     local roles={[0]=1,[1]=3,[4]=3,[5]=4}
     local c={[0]=-1,[1]=-1,[4]=7,[5]=9}
@@ -117,6 +119,56 @@ local function trial(lang,noticesOnly,names)
     refresh();assert(not tick and C.Open.hidden)
     host=true;saved=true;refresh();assert(not tick and C.Open.hidden)
     saved=false;scenario=true;refresh();assert(not tick and C.Open.hidden)
+    if noticesOnly=="storage" or noticesOnly=="session" or noticesOnly=="reopen" then
+        db.Bans,db.Force="CIVILIZATION_14","1"
+        local open=Modding.OpenUserData
+        Modding.OpenUserData=function()error("storage offline")end
+        scenario=false;ready=true;guestReady=true;c[4]=-1
+        refresh();assert(C.OpenText.text:find("!",1,true))
+        if noticesOnly=="reopen" then
+            dispatch("leave");Modding.OpenUserData=open;refresh()
+            assert(launch()=="filtered" and seen==db.Bans and forced)
+            return
+        end
+        event(C.Open)
+        assert(not C.Force.checked and #C.Cards.list==0)
+        if noticesOnly=="session" then
+            C.Force.check(true);Modding.OpenUserData=open;tick(8)
+            assert(launch()=="filtered" and forced and seen=="" and db.Bans=="CIVILIZATION_14")
+            return
+        end
+        Modding.OpenUserData=function(...)
+            local profile=open(...)
+            profile.GetValue=function(k)if k=="Force" then error("partial profile") end;return db[k]end
+            return profile
+        end
+        tick(3);assert(#chat==0 and #C.Cards.list==0 and not C.Force.checked)
+        Modding.OpenUserData=open;tick(1);assert(#chat==0)
+        tick(1);assert(#chat==1 and chat[1]:find("Civ 14",1,true))
+        assert(#C.Cards.list==1 and C.Force.checked and launch()=="filtered" and forced and seen==db.Bans)
+        return
+    end
+    if noticesOnly=="partial" or noticesOnly=="recover" then
+        db.Bans="CIVILIZATION_14"
+        local probes=0
+        entry.module.Supported=function()
+            probes=probes+1
+            if probes==1 then error("not ready") end
+            return noticesOnly=="recover" and 1 or 0
+        end
+        scenario=false;ready=true;guestReady=true;refresh()
+        assert(C.OpenText.text:find("!",1,true))
+        tick(3);assert(#chat==1 and chat[1]:find("Civ 14",1,true))
+        local limited=chat[1]:find(lang=="ru_RU" and "только в лобби" or "Lobby bans only",1,true)
+        if noticesOnly=="partial" then
+            assert(limited and launch()=="plain")
+            entry.module.Supported=function()return 1 end
+        else
+            assert(not limited and not C.OpenText.text:find("!",1,true))
+        end
+        assert(launch()=="filtered" and seen==db.Bans)
+        return
+    end
     if names then
         local keys={}
         for i=1,#names do keys[i]="CIVILIZATION_"..(i-1) end
@@ -124,6 +176,18 @@ local function trial(lang,noticesOnly,names)
         scenario=false;ready=true;guestReady=true;refresh()
         tick(3)
         assert(#chat==1 and #chat[1]<=255,"first chat payload exceeds 255 bytes")
+        if noticesOnly=="removeTail" then
+            event(C.Open);event(C.Cards.list[1].Remove);event(C.Yes)
+            tick(.5);assert(not ready and #chat==1 and localUpdates==1)
+            ready=true;refresh();tick(5);tick(.5)
+            assert(#chat==3 and not chat[2]:find("Civ 00",1,true) and chat[3]:find("Civ 38",1,true))
+            return
+        elseif noticesOnly=="forceTail" then
+            event(C.Open);C.Force.check(true);event(C.Back)
+            tick(.5);assert(ready and #chat==2 and chat[2]:find("Civ 38",1,true))
+            assert(launch()=="filtered" and forced and seen:find("CIVILIZATION_38",1,true))
+            return
+        end
         if noticesOnly=="muteTail" then
             event(C.Open);assert(not C.ShowBanInfo.hidden);C.ShowBanInfo.check(false);C.ShowBanInfo.check(true);event(C.Back)
             tick(6);assert(#chat==1,"muted continuation leaked")
@@ -204,6 +268,51 @@ local function trial(lang,noticesOnly,names)
     assert(dispatch("input",KeyEvents.KeyDown,Keys.VK_ESCAPE) and not C.Overlay.hidden)
     event(C.Back);assert(C.Overlay.hidden)
     local function localized(r,e) return lang=="ru_RU" and r or e end
+    if noticesOnly=="late" then
+        refresh()
+        ready=true;guestReady=true;refresh();tick(2)
+        event(C.Open);event(C.Add);event(pick(1).Pick);event(C.Yes)
+        assert(ready and broadcast==0)
+        tick(1);assert(#chat==1 and chat[1]:find("Civ 00, Civ 14",1,true))
+        event(C.Cards.list[1].Remove);event(C.Yes)
+        assert(not ready and broadcast==1 and localUpdates==1)
+        local previous=launches
+        launch();assert(launches==previous)
+        ready=true;refresh();tick(3);assert(#chat==1)
+        tick(2);assert(#chat==2 and chat[2]:find("Civ 14.",1,true) and not chat[2]:find("Civ 00",1,true))
+        event(C.Add);event(pick(1).Pick);event(C.Yes)
+        assert(not ready and broadcast==2)
+        ready=true;refresh();tick(5);assert(#chat==3 and chat[3]:find("Civ 00, Civ 14",1,true))
+        assert(launch()=="filtered" and seen=="CIVILIZATION_0|CIVILIZATION_14")
+        previous=launches
+        local set=PreGame.SetReady
+        PreGame.SetReady=noop
+        event(C.Open);event(C.Cards.list[1].Remove);event(C.Yes)
+        launch();assert(ready and launches==previous)
+        PreGame.SetReady=set
+        ready=false;refresh();ready=true;refresh();tick(5)
+        assert(launch()=="filtered" and seen=="CIVILIZATION_14")
+        return
+    end
+    if noticesOnly=="sync" then
+        local calls=0
+        Network.BroadcastPlayerInfo=function()
+            calls=calls+1
+            if calls==1 then error("offline") end
+            return calls==2
+        end
+        event(C.Open);c[1]=14;tick(.25)
+        local warning=localized("Ошибка отправки","Could not send")
+        assert(calls==1 and c[1]==-1 and C.Note.text:find(warning,1,true))
+        tick(.75);assert(calls==1)
+        tick(.25);assert(calls==2 and writes==1 and not C.Note.text:find(warning,1,true))
+        tick(1);c[1]=14;tick(.25);guestID="replacement";tick(1)
+        assert(calls==3 and writes==2)
+        c[1]=14;tick(1);tick(1);tick(12)
+        assert(calls==5 and writes==3 and C.Note.text:find(warning,1,true))
+        ready=true;guestReady=true;assert(launch()=="filtered")
+        return
+    end
     local randomOnly=prefix..localized("В лобби включен только случайный выбор наций.",
                                       "Only random civilizations are allowed in this lobby.")..ending
     local enabled=prefix..localized("Хост включил обязательный случайный выбор наций.",
@@ -459,6 +568,8 @@ local function trial(lang,noticesOnly,names)
     c[1]=-1
     event(C.Open)
     for i=1,40 do event(C.Cards.list[1].Remove);event(C.Yes) end
+    assert(not ready and broadcast==b+1)
+    b=broadcast;ready=true;refresh()
     C.Force.check(true);event(C.Back)
     c[1]=28
     assert(launch()=="filtered" and forced and seen=="" and ready)
@@ -506,6 +617,13 @@ trial("ru_RU",true);trial("en_US",true)
 trial("ru_RU","countdown");trial("en_US","countdown")
 trial("ru_RU","mute");trial("en_US","mute")
 trial("ru_RU","identity");trial("en_US","identity")
+for _,lang in ipairs({"ru_RU","en_US"}) do
+    for _,test in ipairs({"storage","session","reopen","partial","recover","late","sync"}) do trial(lang,test) end
+    local names={}
+    for i=0,38 do names[i+1]=string.format("Civ %02d",i) end
+    trial(lang,"forceTail",names)
+    trial(lang,"removeTail",names)
+end
 for _,line in ipairs(sentLines) do
     assert(#line<=255 and line:sub(1,#prefix)==prefix and line:sub(-#ending)==ending)
     assert(not line:sub(#color+1,-#ending-1):find("[%[%]]"),"unexpected markup inside message")

@@ -24,7 +24,7 @@ struct Scope {
     Context *ctx;
     U thread;
     U draw;
-    int human,ai,passes,skips,invalid,resets,majors;
+    int human,ai,passes,skips,poolErrors,slotErrors,resets,majors;
     bool force;
     bool excluded[MaxCiv],valid;
     char keys[MaxList];
@@ -115,10 +115,10 @@ struct Scope {
         if(here(p,caller,0xa5,tid)){
             ++passes;
             if(collect()){
-                if(!normalize())++invalid;
+                if(!normalize())++slotErrors;
                 return human;
             }
-            ++invalid;
+            ++poolErrors;
         }
         return ((Count)original[Humans])(p);
     }
@@ -158,7 +158,7 @@ static int beginScope(Context *p,Ptr *original,U draw,const char *keys,U length,
     scope.thread=GetCurrentThreadId();
     scope.original=original;
     scope.draw=draw;
-    scope.passes=scope.skips=scope.invalid=0;
+    scope.passes=scope.skips=scope.poolErrors=scope.slotErrors=0;
     scope.valid=false;
     Ptr *view=scope.view+1;
     for(int i=-1;i<Entries;++i)view[i]=original[i];
