@@ -290,7 +290,7 @@ local function updateCountdown()
     if not messagesEnabled() then state.done=true;return end
     if state.tail then
         if state.announced~=banList then state.done=true;return end
-        local sent=sendLine(nil,state.tail,true)
+        local sent=sendLine(nil,state.tail,"continuation")
         if sent~=nil then
             state.done=true
             log((sent and "summary continuation submitted" or "summary continuation failed").." bytes="..#colored(state.tail))
@@ -299,7 +299,7 @@ local function updateCountdown()
     end
     if not state.checked then retryDraw();state.checked=true end
     local line,tail=banSummary()
-    local sent=sendLine(nil,line)
+    local sent=sendLine(nil,line,"summary")
     if sent==nil then return end
     log((sent and "summary submitted" or "summary send failed").." bytes="..#colored(line).." parts="..(tail and 2 or 1))
     if sent then state.announced=banList end

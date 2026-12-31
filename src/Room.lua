@@ -11,7 +11,6 @@ local function available()
     return entry.enabled and entry.state=="ready" and Matchmaking.IsHost() and PreGame.IsInternetGame()
         and not PreGame.IsHotSeatGame() and not PreGame.GameStarted() and PreGame.GetLoadFileName()==""
         and not (PreGame.GetLoadWBScenario and yes(PreGame.GetLoadWBScenario()))
-        and not yes(PreGame.GetGameOption("GAMEOPTION_PITBOSS"))
 end
 
 local catalog,byID,pool,banned,force,store
@@ -209,11 +208,13 @@ local function readyRoster()
     if limit and assigned<=limit then return table.concat(roster,"|") end
 end
 -- Store only the last minute of send attempts. No pending chat or retry queue.
-local function sendLine(key,line,continuation)
+local function sendLine(key,line,part)
     if not messagesEnabled() or #line>chatBytes then return false end
-    local gap=continuation and continuationGap or chatGap
+    local gap=part=="continuation" and continuationGap or chatGap
     while notices[1] and clock-notices[1].at>=windowSeconds do table.remove(notices,1) end
-    if #notices>=windowLimit then return end
+    -- One summary and its optional continuation are reserved per countdown.
+    -- Both still count against ordinary notices and respect the send gaps.
+    if not part and #notices>=windowLimit then return end
     for _,sent in ipairs(notices) do
         local age=clock-sent.at
         if age<gap or (key and key==sent.key and age<repeatGap) then return end

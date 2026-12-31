@@ -169,10 +169,44 @@ local function trial(lang,noticesOnly,names)
         assert(launch()=="filtered" and seen==db.Bans)
         return
     end
+    if noticesOnly=="pitboss" then
+        PreGame.GetGameOption=function(k)return k=="GAMEOPTION_PITBOSS" and 1 or 0 end
+        db.Bans="CIVILIZATION_14"
+        scenario=false;c[1]=14;refresh()
+        assert(tick and not C.Open.hidden,"Pitboss disabled the lobby")
+        tick(.25)
+        assert(c[1]==-1 and c[4]==7 and broadcast==1)
+        tick(5);ready=true;guestReady=true;refresh();tick(3)
+        assert(#chat==2 and chat[2]:find("Civ 14",1,true))
+        assert(launch()=="filtered" and seen==db.Bans and starts==1 and ends==1 and not scope)
+        return
+    end
     if names then
         local keys={}
         for i=1,#names do keys[i]="CIVILIZATION_"..(i-1) end
         db.Bans=table.concat(keys,"|")
+        if noticesOnly=="fullBudget" or noticesOnly=="lastSlot" then
+            local n=noticesOnly=="fullBudget" and 5 or 4
+            scenario=false;c[4]=-1;refresh()
+            event(C.Open)
+            for i=1,n do
+                C.Force.check(i%2==1)
+                if i<n then tick(5.2) end
+            end
+            event(C.Back)
+            assert(#chat==n)
+            ready=true;guestReady=true;refresh();tick(3)
+            assert(#chat==n,"ordinary chat gap skipped")
+            tick(2.1)
+            assert(#chat==n+1 and chat[n+1]:find("Civ 00",1,true),"missing first part")
+            refresh();tick(.5)
+            assert(#chat==n+2 and chat[n+2]:find("Civ 38",1,true),"missing continuation")
+            refresh();tick(6)
+            event(C.Open);C.Force.check(n==4);event(C.Back)
+            assert(#chat==n+2,"duplicate summary or ordinary quota bypass")
+            assert(launch()=="filtered" and seen==table.concat(keys,"|") and starts==1 and ends==1)
+            return
+        end
         scenario=false;ready=true;guestReady=true;refresh()
         tick(3)
         assert(#chat==1 and #chat[1]<=255,"first chat payload exceeds 255 bytes")
@@ -618,14 +652,17 @@ trial("ru_RU","countdown");trial("en_US","countdown")
 trial("ru_RU","mute");trial("en_US","mute")
 trial("ru_RU","identity");trial("en_US","identity")
 for _,lang in ipairs({"ru_RU","en_US"}) do
+    trial(lang,"pitboss")
     for _,test in ipairs({"storage","session","reopen","partial","recover","late","sync"}) do trial(lang,test) end
     local names={}
     for i=0,38 do names[i+1]=string.format("Civ %02d",i) end
     trial(lang,"forceTail",names)
     trial(lang,"removeTail",names)
+    trial(lang,"fullBudget",names)
+    trial(lang,"lastSlot",names)
 end
 for _,line in ipairs(sentLines) do
     assert(#line<=255 and line:sub(1,#prefix)==prefix and line:sub(-#ending)==ending)
     assert(not line:sub(#color+1,-#ending-1):find("[%[%]]"),"unexpected markup inside message")
 end
-return "PASS RU/EN countdown, restart, cancellation, empty and long lists, chat, 10 clients, 240 picks, rolling budgets, failure handling, native launch scope, 43 choices in 22 rows, title, back, scroll, late picks, force without bans, random through countdown, preserved manual picks, forced random, banned slot resets, refusal, cleanup, migration, lobby-only fallback"
+return "PASS RU/EN Pitboss, reserved summary and continuation, countdown, restart, cancellation, empty and long lists, chat, 10 clients, 240 picks, rolling budgets, failure handling, native launch scope, 43 choices in 22 rows, title, back, scroll, late picks, force without bans, random through countdown, preserved manual picks, forced random, banned slot resets, refusal, cleanup, migration, lobby-only fallback"

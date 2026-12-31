@@ -31,7 +31,7 @@
 - Если разрешённых наций меньше, чем участников, возможны повторы.
 - Через три секунды после готовности всех участников мод отправляет итоговый список банов в чат. Если кто-то снимет готовность или изменится состав комнаты, отсчёт начнётся заново, когда все будут готовы. Ограничения частоты сообщений могут задержать отправку.
 
-Правила действуют в новых интернет-партиях на обычных картах. Они не применяются при загрузке сохранений, в сценариях WorldBuilder, Hotseat и Pitboss. Восклицательный знак на кнопке означает, что работает только проверка в лобби и игра может выдать запрещённую нацию при жеребьёвке.
+Правила действуют в новых интернет-партиях на обычных картах. Они не применяются при загрузке сохранений, в сценариях WorldBuilder и в режиме Hotseat. Восклицательный знак на кнопке означает, что работает только проверка в лобби и игра может выдать запрещённую нацию при жеребьёвке.
 
 <a id="en"></a>
 ## English
@@ -64,7 +64,7 @@ The game saves your ban list between games.
 - If there are fewer civs left than players, two or more players may get the same civ.
 - Three seconds after everyone clicks **Ready**, the mod posts the final ban list in chat. If anyone unreadies, joins or leaves, the countdown starts over once everyone is ready again. The game's chat rate limit can delay the message.
 
-These rules apply to new Internet games on standard maps. They don't apply when loading a save or playing a WorldBuilder scenario, Hotseat or Pitboss.
+These rules apply to new Internet games on standard maps. They don't apply when loading a save or playing a WorldBuilder scenario or Hotseat.
 
 If you see an exclamation mark on the **Civ bans** button, the mod can only block manual picks in the lobby. The game may still assign a banned civ at launch.
 
